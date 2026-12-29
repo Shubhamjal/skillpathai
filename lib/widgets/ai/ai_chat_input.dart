@@ -4,11 +4,7 @@ class AIChatInput extends StatefulWidget {
   final Function(String) onSend;
   final bool isLoading;
 
-  const AIChatInput({
-    super.key,
-    required this.onSend,
-    this.isLoading = false,
-  });
+  const AIChatInput({super.key, required this.onSend, this.isLoading = false});
 
   @override
   State<AIChatInput> createState() => _AIChatInputState();
@@ -45,9 +41,7 @@ class _AIChatInputState extends State<AIChatInput> {
         decoration: BoxDecoration(
           color: theme.colorScheme.surface,
           border: Border(
-            top: BorderSide(
-              color: theme.dividerColor.withValues(alpha: 0.2),
-            ),
+            top: BorderSide(color: theme.dividerColor.withValues(alpha: 0.2)),
           ),
         ),
         child: Row(
@@ -84,16 +78,12 @@ class _AIChatInputState extends State<AIChatInput> {
               onPressed: widget.isLoading ? null : _send,
               icon: widget.isLoading
                   ? const SizedBox(
-                height: 19,
-                width: 19,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                ),
-              )
+                      height: 19,
+                      width: 19,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
                   : const Icon(Icons.arrow_upward),
-              style: IconButton.styleFrom(
-                minimumSize: const Size(48, 48),
-              ),
+              style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
             ),
           ],
         ),

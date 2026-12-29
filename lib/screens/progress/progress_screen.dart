@@ -3,82 +3,63 @@ import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../providers/app_provider.dart';
+import '../../providers/study_plan_provider.dart';
+import '../../providers/task_provider.dart';
 
 class ProgressScreen extends StatelessWidget {
   const ProgressScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<AppProvider>(
-      builder: (context, provider, child) {
-        final progress = provider.overallProgress;
-        final skills = provider.skills;
-        final phases = provider.phases;
+    final app = context.watch<AppProvider>();
+    final taskProvider = context.watch<TaskProvider>();
+    final planProvider = context.watch<StudyPlanProvider>();
 
-        return SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1100),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _header(context),
+    final totalDone = app.completedTasks + taskProvider.completedCount;
+    final totalAll = app.totalTasks + taskProvider.totalCount;
+    final overall = totalAll == 0 ? 0.0 : totalDone / totalAll;
 
-                  const SizedBox(height: 24),
-
-                  _overallProgress(context, progress),
-
-                  const SizedBox(height: 24),
-
-                  _statistics(context, provider),
-
-                  const SizedBox(height: 30),
-
-                  _sectionTitle(
-                    'Skill development',
-                    'Your current progress across different skills',
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  _skillProgress(context, skills),
-
-                  const SizedBox(height: 30),
-
-                  _sectionTitle(
-                    'Achievements',
-                    'Milestones based on your actual progress',
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  _achievements(context, provider),
-
-                  const SizedBox(height: 30),
-
-                  _sectionTitle(
-                    'Recent activity',
-                    'Tasks currently completed in your roadmap',
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  _recentActivity(context, provider),
-
-                  const SizedBox(height: 30),
-                ],
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1100),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _header(context),
+              const SizedBox(height: 22),
+              _overallProgress(context, overall, totalDone, totalAll),
+              const SizedBox(height: 22),
+              _statistics(context, app, taskProvider, planProvider),
+              const SizedBox(height: 28),
+              _sectionTitle(
+                'Skill development',
+                'Your current progress across tracked skills',
               ),
-            ),
+              const SizedBox(height: 14),
+              _skillProgress(context, app),
+              const SizedBox(height: 28),
+              _sectionTitle(
+                'Achievements',
+                'Milestones calculated from your actual progress',
+              ),
+              const SizedBox(height: 14),
+              _achievements(context, app, taskProvider, planProvider),
+              const SizedBox(height: 28),
+              _sectionTitle(
+                'Recent completed activity',
+                'Completed roadmap items and study tasks',
+              ),
+              const SizedBox(height: 14),
+              _recentActivity(context, app, taskProvider),
+              const SizedBox(height: 28),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
-
-  // ------------------------------------------------------------
-  // HEADER
-  // ------------------------------------------------------------
 
   Widget _header(BuildContext context) {
     return Column(
@@ -86,176 +67,121 @@ class ProgressScreen extends StatelessWidget {
       children: [
         const Text(
           'My Progress',
-          style: TextStyle(
-            fontSize: 25,
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(fontSize: 25, fontWeight: FontWeight.bold),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 5),
         Text(
-          'Track your growth, consistency and achievements.',
-          style: TextStyle(
-            color: Theme.of(context).hintColor,
-            fontSize: 13,
-          ),
+          'Track your actual growth, study hours, and milestones.',
+          style: TextStyle(color: Theme.of(context).hintColor, fontSize: 13),
         ),
       ],
     );
   }
 
-  // ------------------------------------------------------------
-  // OVERALL PROGRESS
-  // ------------------------------------------------------------
-
   Widget _overallProgress(
-      BuildContext context,
-      double progress,
-      ) {
+    BuildContext context,
+    double progress,
+    int completed,
+    int total,
+  ) {
     final percentage = (progress * 100).round();
-
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [
-            Color(0xFF5145CD),
-            Color(0xFF8175F0),
-          ],
+          colors: [Color(0xFF5145CD), Color(0xFF8175F0)],
         ),
         borderRadius: BorderRadius.circular(20),
       ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final compact = constraints.maxWidth < 450;
-
-          final progressIndicator = SizedBox(
-            width: 105,
-            height: 105,
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'OVERALL LEARNING PROGRESS',
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 11,
+                    letterSpacing: 1,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  '$completed of $total items completed',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Combines roadmap items and daily study tasks stored locally.',
+                  style: TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 20),
+          SizedBox(
+            width: 96,
+            height: 96,
             child: Stack(
               alignment: Alignment.center,
               children: [
                 SizedBox.expand(
                   child: CircularProgressIndicator(
                     value: progress,
-                    strokeWidth: 9,
+                    strokeWidth: 8,
                     backgroundColor: Colors.white24,
-                    valueColor:
-                    const AlwaysStoppedAnimation<Color>(
+                    valueColor: const AlwaysStoppedAnimation<Color>(
                       Colors.white,
                     ),
                   ),
                 ),
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      '$percentage%',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 25,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const Text(
-                      'Completed',
-                      style: TextStyle(
-                        color: Colors.white70,
-                        fontSize: 10,
-                      ),
-                    ),
-                  ],
+                Text(
+                  '$percentage%',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ],
             ),
-          );
-
-          final information = const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'YOUR OVERALL PROGRESS',
-                style: TextStyle(
-                  color: Colors.white70,
-                  fontSize: 11,
-                  letterSpacing: 1,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              SizedBox(height: 12),
-              Text(
-                'Keep moving forward!',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 21,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              SizedBox(height: 8),
-              Text(
-                'Every completed task brings you closer to your career goal. Keep learning consistently.',
-                style: TextStyle(
-                  color: Colors.white70,
-                  fontSize: 12,
-                  height: 1.5,
-                ),
-              ),
-            ],
-          );
-
-          if (compact) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                progressIndicator,
-                const SizedBox(height: 20),
-                information,
-              ],
-            );
-          }
-
-          return Row(
-            children: [
-              Expanded(child: information),
-              const SizedBox(width: 24),
-              progressIndicator,
-            ],
-          );
-        },
+          ),
+        ],
       ),
     );
   }
 
-  // ------------------------------------------------------------
-  // STATISTICS
-  // ------------------------------------------------------------
-
   Widget _statistics(
-      BuildContext context,
-      AppProvider provider,
-      ) {
+    BuildContext context,
+    AppProvider app,
+    TaskProvider taskProvider,
+    StudyPlanProvider planProvider,
+  ) {
     final items = [
-      _StatData(
-        'Skills tracked',
-        '${provider.totalSkills}',
-        Icons.code,
-        Colors.blue,
-      ),
-      _StatData(
-        'Tasks completed',
-        '${provider.completedTasks}',
+      ('Skills tracked', '${app.totalSkills}', Icons.code, Colors.blue),
+      (
+        'Tasks done',
+        '${taskProvider.completedCount}/${taskProvider.totalCount}',
         Icons.task_alt,
         Colors.green,
       ),
-      _StatData(
+      (
         'Completed phases',
-        '${provider.completedPhases}',
+        '${app.completedPhases}/${app.phases.length}',
         Icons.flag_outlined,
         Colors.purple,
       ),
-      _StatData(
-        'Learning hours',
-        'Not tracked',
+      (
+        'Study hours logged',
+        '${planProvider.totalCompletedHours.toStringAsFixed(1)}h',
         Icons.schedule,
         Colors.orange,
       ),
@@ -265,7 +191,7 @@ class ProgressScreen extends StatelessWidget {
       builder: (context, constraints) {
         final columns = constraints.maxWidth >= 850
             ? 4
-            : constraints.maxWidth >= 500
+            : constraints.maxWidth >= 480
             ? 2
             : 1;
 
@@ -273,47 +199,38 @@ class ProgressScreen extends StatelessWidget {
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: items.length,
-          gridDelegate:
-          SliverGridDelegateWithFixedCrossAxisCount(
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: columns,
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
-            mainAxisExtent: 115,
+            mainAxisExtent: 100,
           ),
           itemBuilder: (context, index) {
             final item = items[index];
-
             return Card(
               child: Padding(
-                padding: const EdgeInsets.all(15),
+                padding: const EdgeInsets.all(14),
                 child: Row(
                   children: [
-                    Icon(
-                      item.icon,
-                      color: item.color,
-                      size: 27,
-                    ),
+                    Icon(item.$3, color: item.$4, size: 26),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
-                        mainAxisAlignment:
-                        MainAxisAlignment.center,
-                        crossAxisAlignment:
-                        CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            item.title,
+                            item.$1,
                             style: TextStyle(
                               fontSize: 11,
                               color: Theme.of(context).hintColor,
                             ),
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: 5),
                           Text(
-                            item.value,
-                            style: TextStyle(
-                              fontSize:
-                              item.value.length > 8 ? 14 : 20,
+                            item.$2,
+                            style: const TextStyle(
+                              fontSize: 19,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -330,45 +247,25 @@ class ProgressScreen extends StatelessWidget {
     );
   }
 
-  // ------------------------------------------------------------
-  // SECTION TITLE
-  // ------------------------------------------------------------
-
-  Widget _sectionTitle(
-      String title,
-      String subtitle,
-      ) {
+  Widget _sectionTitle(String title, String subtitle) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           title,
-          style: const TextStyle(
-            fontSize: 19,
-            fontWeight: FontWeight.bold,
-          ),
+          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
         ),
-        const SizedBox(height: 5),
+        const SizedBox(height: 4),
         Text(
           subtitle,
-          style: const TextStyle(
-            fontSize: 12,
-            color: Colors.grey,
-          ),
+          style: const TextStyle(fontSize: 12, color: Colors.grey),
         ),
       ],
     );
   }
 
-  // ------------------------------------------------------------
-  // SKILL PROGRESS
-  // ------------------------------------------------------------
-
-  Widget _skillProgress(
-      BuildContext context,
-      List skills,
-      ) {
-    if (skills.isEmpty) {
+  Widget _skillProgress(BuildContext context, AppProvider app) {
+    if (app.skills.isEmpty) {
       return _emptyCard(
         context,
         Icons.code,
@@ -381,18 +278,15 @@ class ProgressScreen extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
-          children: skills.map<Widget>((skill) {
-            final percentage =
-            (skill.progress * 100).round();
-
+          children: app.skills.map((skill) {
+            final percentage = (skill.progress * 100).round();
             return Padding(
-              padding: const EdgeInsets.only(bottom: 20),
+              padding: const EdgeInsets.only(bottom: 18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
-                    mainAxisAlignment:
-                    MainAxisAlignment.spaceBetween,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Expanded(
                         child: Text(
@@ -412,7 +306,7 @@ class ProgressScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 7),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(10),
                     child: LinearProgressIndicator(
@@ -421,13 +315,12 @@ class ProgressScreen extends StatelessWidget {
                       backgroundColor: Theme.of(context)
                           .colorScheme
                           .surfaceContainerHighest,
-                      valueColor:
-                      const AlwaysStoppedAnimation<Color>(
+                      valueColor: const AlwaysStoppedAnimation<Color>(
                         AppTheme.primary,
                       ),
                     ),
                   ),
-                  const SizedBox(height: 5),
+                  const SizedBox(height: 4),
                   Text(
                     '${skill.category} • ${skill.level}',
                     style: TextStyle(
@@ -444,120 +337,105 @@ class ProgressScreen extends StatelessWidget {
     );
   }
 
-  // ------------------------------------------------------------
-  // ACHIEVEMENTS
-  // ------------------------------------------------------------
-
   Widget _achievements(
-      BuildContext context,
-      AppProvider provider,
-      ) {
+    BuildContext context,
+    AppProvider app,
+    TaskProvider taskProvider,
+    StudyPlanProvider planProvider,
+  ) {
+    final totalDone = app.completedTasks + taskProvider.completedCount;
     final achievements = [
-      _AchievementData(
+      (
         'First Steps',
-        'Complete your first learning task',
+        'Complete your first learning item',
         Icons.flag,
         Colors.green,
-        provider.completedTasks >= 1,
+        totalDone >= 1,
       ),
-      _AchievementData(
-        'Getting Consistent',
-        'Complete five learning tasks',
+      (
+        'Consistent Learner',
+        'Complete five learning items',
         Icons.local_fire_department,
         Colors.orange,
-        provider.completedTasks >= 5,
+        totalDone >= 5,
       ),
-      _AchievementData(
+      (
         'Phase Finisher',
-        'Complete your first roadmap phase',
+        'Complete a roadmap phase',
         Icons.school,
         Colors.blue,
-        provider.completedPhases >= 1,
+        app.completedPhases >= 1,
       ),
-      _AchievementData(
-        'Roadmap Master',
-        'Complete your entire roadmap',
-        Icons.emoji_events,
-        Colors.purple,
-        provider.totalTasks > 0 &&
-            provider.completedTasks == provider.totalTasks,
+      (
+        'Study Planner Pro',
+        'Complete 3+ scheduled study sessions',
+        Icons.calendar_month,
+        Colors.teal,
+        planProvider.completedSessionsCount >= 3,
       ),
     ];
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final columns =
-        constraints.maxWidth >= 700 ? 2 : 1;
-
+        final columns = constraints.maxWidth >= 700 ? 2 : 1;
         return GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: achievements.length,
-          gridDelegate:
-          SliverGridDelegateWithFixedCrossAxisCount(
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: columns,
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
-            mainAxisExtent: 105,
+            mainAxisExtent: 100,
           ),
           itemBuilder: (context, index) {
-            final achievement = achievements[index];
-
+            final a = achievements[index];
             return Card(
               child: Padding(
                 padding: const EdgeInsets.all(14),
                 child: Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.all(11),
                       decoration: BoxDecoration(
-                        color: achievement.color.withValues(
-                          alpha:
-                          achievement.unlocked ? 0.12 : 0.05,
-                        ),
+                        color: a.$4.withValues(alpha: a.$5 ? 0.14 : 0.05),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Icon(
-                        achievement.icon,
-                        color: achievement.unlocked
-                            ? achievement.color
-                            : Theme.of(context).disabledColor,
+                        a.$3,
+                        color: a.$5 ? a.$4 : Theme.of(context).disabledColor,
                       ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
-                        mainAxisAlignment:
-                        MainAxisAlignment.center,
-                        crossAxisAlignment:
-                        CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            achievement.title,
+                            a.$1,
                             style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                          const SizedBox(height: 5),
+                          const SizedBox(height: 4),
                           Text(
-                            achievement.description,
+                            a.$2,
                             style: TextStyle(
                               fontSize: 10,
                               color: Theme.of(context).hintColor,
                             ),
                           ),
-                          const SizedBox(height: 5),
+                          const SizedBox(height: 4),
                           Text(
-                            achievement.unlocked
-                                ? 'Unlocked'
-                                : 'Locked',
+                            a.$5 ? 'Unlocked' : 'Locked',
                             style: TextStyle(
                               fontSize: 10,
-                              color: achievement.unlocked
+                              fontWeight: FontWeight.w600,
+                              color: a.$5
                                   ? Colors.green
                                   : Theme.of(context).hintColor,
-                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ],
@@ -573,44 +451,37 @@ class ProgressScreen extends StatelessWidget {
     );
   }
 
-  // ------------------------------------------------------------
-  // RECENT ACTIVITY
-  // ------------------------------------------------------------
-
   Widget _recentActivity(
-      BuildContext context,
-      AppProvider provider,
-      ) {
-    final activities = provider.phases
-        .expand((phase) => phase.tasks
-        .where((task) => task.completed)
-        .map((task) => task.title))
-        .toList();
+    BuildContext context,
+    AppProvider app,
+    TaskProvider taskProvider,
+  ) {
+    final activities = <String>[
+      ...taskProvider.completedTasks.map((t) => 'Task: ${t.title}'),
+      ...app.phases.expand(
+        (phase) => phase.tasks
+            .where((t) => t.completed)
+            .map((t) => 'Roadmap: ${t.title}'),
+      ),
+    ];
 
     if (activities.isEmpty) {
       return _emptyCard(
         context,
         Icons.history,
-        'No completed tasks yet',
-        'Complete a roadmap task to see your progress here.',
+        'No completed items yet',
+        'Complete a task or roadmap item to see your activity here.',
       );
     }
 
-    final recentActivities = activities.reversed.take(5).toList();
-
+    final recent = activities.take(6).toList();
     return Card(
       child: Column(
-        children: recentActivities.asMap().entries.map((entry) {
-          final isLast =
-              entry.key == recentActivities.length - 1;
-
+        children: recent.asMap().entries.map((entry) {
+          final isLast = entry.key == recent.length - 1;
           return Column(
             children: [
               ListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 4,
-                ),
                 leading: const CircleAvatar(
                   backgroundColor: Color(0x1A4CAF50),
                   child: Icon(
@@ -631,12 +502,7 @@ class ProgressScreen extends StatelessWidget {
                   style: TextStyle(fontSize: 11),
                 ),
               ),
-              if (!isLast)
-                Divider(
-                  height: 1,
-                  indent: 65,
-                  color: Theme.of(context).dividerColor,
-                ),
+              if (!isLast) const Divider(height: 1, indent: 65),
             ],
           );
         }).toList(),
@@ -644,27 +510,19 @@ class ProgressScreen extends StatelessWidget {
     );
   }
 
-  // ------------------------------------------------------------
-  // EMPTY STATE
-  // ------------------------------------------------------------
-
   Widget _emptyCard(
-      BuildContext context,
-      IconData icon,
-      String title,
-      String description,
-      ) {
+    BuildContext context,
+    IconData icon,
+    String title,
+    String description,
+  ) {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(25),
         child: Center(
           child: Column(
             children: [
-              Icon(
-                icon,
-                size: 40,
-                color: Theme.of(context).hintColor,
-              ),
+              Icon(icon, size: 40, color: Theme.of(context).hintColor),
               const SizedBox(height: 12),
               Text(
                 title,
@@ -688,38 +546,4 @@ class ProgressScreen extends StatelessWidget {
       ),
     );
   }
-}
-
-// --------------------------------------------------------------
-// DATA CLASSES
-// --------------------------------------------------------------
-
-class _StatData {
-  final String title;
-  final String value;
-  final IconData icon;
-  final Color color;
-
-  const _StatData(
-      this.title,
-      this.value,
-      this.icon,
-      this.color,
-      );
-}
-
-class _AchievementData {
-  final String title;
-  final String description;
-  final IconData icon;
-  final Color color;
-  final bool unlocked;
-
-  const _AchievementData(
-      this.title,
-      this.description,
-      this.icon,
-      this.color,
-      this.unlocked,
-      );
 }

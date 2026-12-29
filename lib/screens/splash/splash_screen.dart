@@ -10,10 +10,7 @@ import '../onboarding/onboarding_screen.dart';
 class SplashScreen extends StatefulWidget {
   final VoidCallback onThemeToggle;
 
-  const SplashScreen({
-    super.key,
-    required this.onThemeToggle,
-  });
+  const SplashScreen({super.key, required this.onThemeToggle});
 
   @override
   State<SplashScreen> createState() => _SplashScreenState();
@@ -42,10 +39,7 @@ class _SplashScreenState extends State<SplashScreen>
 
     controller.forward();
 
-    navigationTimer = Timer(
-      const Duration(seconds: 2),
-      _navigateToNextScreen,
-    );
+    navigationTimer = Timer(const Duration(seconds: 2), _navigateToNextScreen);
   }
 
   void _navigateToNextScreen() {
@@ -56,20 +50,14 @@ class _SplashScreenState extends State<SplashScreen>
     final Widget nextScreen;
 
     if (appProvider.hasStudentProfile) {
-      nextScreen = AppShell(
-        onThemeToggle: widget.onThemeToggle,
-      );
+      nextScreen = AppShell(onThemeToggle: widget.onThemeToggle);
     } else {
-      nextScreen = OnboardingScreen(
-        onThemeToggle: widget.onThemeToggle,
-      );
+      nextScreen = OnboardingScreen(onThemeToggle: widget.onThemeToggle);
     }
 
     Navigator.pushReplacement(
       context,
-      MaterialPageRoute(
-        builder: (_) => nextScreen,
-      ),
+      MaterialPageRoute(builder: (_) => nextScreen),
     );
   }
 
@@ -87,11 +75,7 @@ class _SplashScreenState extends State<SplashScreen>
         width: double.infinity,
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            colors: [
-              Color(0xFF18152F),
-              Color(0xFF342A78),
-              Color(0xFF6558E8),
-            ],
+            colors: [Color(0xFF18152F), Color(0xFF342A78), Color(0xFF6558E8)],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
@@ -122,9 +106,7 @@ class _SplashScreenState extends State<SplashScreen>
 
               const Text(
                 'Your skills. Your future. Your journey.',
-                style: TextStyle(
-                  color: Colors.white70,
-                ),
+                style: TextStyle(color: Colors.white70),
               ),
 
               const SizedBox(height: 40),

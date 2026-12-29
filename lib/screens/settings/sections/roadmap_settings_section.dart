@@ -7,27 +7,27 @@ class RoadmapSettingsSection extends StatelessWidget {
   const RoadmapSettingsSection({super.key});
 
   Future<bool> _confirm(
-      BuildContext context,
-      String title,
-      String message,
-      ) async {
+    BuildContext context,
+    String title,
+    String message,
+  ) async {
     return await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text(title),
+            content: Text(message),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Confirm'),
+              ),
+            ],
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Confirm'),
-          ),
-        ],
-      ),
-    ) ??
+        ) ??
         false;
   }
 
@@ -40,9 +40,8 @@ class RoadmapSettingsSection extends StatelessWidget {
       children: [
         Text(
           'Roadmap Management',
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
+          style: Theme.of(context).textTheme.titleLarge
+              ?.copyWith(fontWeight: FontWeight.bold),
         ),
 
         const SizedBox(height: 20),
@@ -58,11 +57,7 @@ class RoadmapSettingsSection extends StatelessWidget {
                   Icons.layers_outlined,
                 ),
                 const Divider(),
-                _stat(
-                  'Total Tasks',
-                  '${provider.totalTasks}',
-                  Icons.task_alt,
-                ),
+                _stat('Total Tasks', '${provider.totalTasks}', Icons.task_alt),
                 const Divider(),
                 _stat(
                   'Completed Tasks',
@@ -155,13 +150,13 @@ class RoadmapSettingsSection extends StatelessWidget {
   }
 
   Widget _action(
-      BuildContext context, {
-        required String title,
-        required String subtitle,
-        required IconData icon,
-        required Color color,
-        required VoidCallback onTap,
-      }) {
+    BuildContext context, {
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: ListTile(
@@ -170,10 +165,7 @@ class RoadmapSettingsSection extends StatelessWidget {
           backgroundColor: color.withValues(alpha: 0.12),
           child: Icon(icon, color: color),
         ),
-        title: Text(
-          title,
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
         subtitle: Text(subtitle),
         trailing: const Icon(Icons.arrow_forward_ios, size: 16),
         onTap: onTap,

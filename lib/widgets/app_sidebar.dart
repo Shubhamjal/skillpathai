@@ -13,6 +13,9 @@ class AppSidebar extends StatelessWidget {
   static const List<String> items = [
     'Overview',
     'My Roadmap',
+    'Tasks',
+    'Study Planner',
+    'AI Assistant',
     'My Skills',
     'Progress',
     'Settings',
@@ -21,6 +24,9 @@ class AppSidebar extends StatelessWidget {
   static const List<IconData> icons = [
     Icons.dashboard_outlined,
     Icons.route_outlined,
+    Icons.task_alt_outlined,
+    Icons.calendar_month_outlined,
+    Icons.auto_awesome_outlined,
     Icons.psychology_outlined,
     Icons.insights_outlined,
     Icons.settings_outlined,
@@ -28,42 +34,42 @@ class AppSidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Container(
-      width: 230,
-      color: Theme.of(context).colorScheme.surface,
+      width: 235,
+      color: theme.colorScheme.surface,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.all(24),
-            child: Text(
-              'SkillPathAI',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-              ),
+          Padding(
+            padding: const EdgeInsets.all(22),
+            child: Row(
+              children: [
+                Icon(Icons.auto_awesome, color: theme.colorScheme.primary),
+                const SizedBox(width: 10),
+                const Text(
+                  'SkillPathAI',
+                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
+                ),
+              ],
             ),
           ),
-
-          const Divider(),
-
-          const SizedBox(height: 12),
-
+          const Divider(height: 1),
+          const SizedBox(height: 10),
           Expanded(
             child: ListView.builder(
               itemCount: items.length,
               itemBuilder: (context, index) {
                 final selected = selectedIndex == index;
-
                 return Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
-                    vertical: 4,
+                    vertical: 3,
                   ),
                   child: ListTile(
+                    dense: true,
                     selected: selected,
-                    selectedTileColor:
-                    Theme.of(context).colorScheme.primaryContainer,
+                    selectedTileColor: theme.colorScheme.primaryContainer,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -75,12 +81,13 @@ class AppSidebar extends StatelessWidget {
               },
             ),
           ),
-
-          const Padding(
-            padding: EdgeInsets.all(16),
+          Padding(
+            padding: const EdgeInsets.all(16),
             child: Text(
-              'SIC 2026 • SkillPathAI',
-              style: TextStyle(fontSize: 12),
+              'Local-First • LM Studio',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.hintColor,
+              ),
             ),
           ),
         ],

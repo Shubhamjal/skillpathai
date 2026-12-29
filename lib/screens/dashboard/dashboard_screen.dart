@@ -1,809 +1,689 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/ai/ai_connection_manager.dart';
 import '../../core/theme/app_theme.dart';
 import '../../models/roadmap_model.dart';
 import '../../models/skill_model.dart';
+import '../../models/task_model.dart';
 import '../../providers/app_provider.dart';
-import '../../widgets/stat_card.dart';
+import '../../providers/study_plan_provider.dart';
+import '../../providers/task_provider.dart';
 import '../../widgets/section_header.dart';
+import '../../widgets/stat_card.dart';
 
 class DashboardScreen extends StatelessWidget {
-  const DashboardScreen({super.key});
+  final ValueChanged<int>? onNavigate;
+
+  const DashboardScreen({super.key, this.onNavigate});
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<AppProvider>();
-    final profile = provider.studentProfile;
+    final app = context.watch<AppProvider>();
+    final taskProvider = context.watch<TaskProvider>();
+    final planProvider = context.watch<StudyPlanProvider>();
+    final aiManager = context.watch<AIConnectionManager>();
 
-    final skills = provider.skills;
-    final phases = provider.phases;
-
-    final theme = Theme.of(context);
-
+    final profile = app.studentProfile;
     final firstName = profile?.name.trim().split(' ').first ?? 'Student';
-
     final greeting = _getGreeting();
 
-    final upcomingTasks = _getUpcomingTasks(phases);
+    final todayTasks = taskProvider.todayTasks;
+    final upcomingDeadlines = [
+      ...taskProvider.overdueTasks,
+      ...taskProvider.upcomingTasks,
+    ].take(4).toList();
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(26),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // WELCOME
-          _welcomeSection(
-            context,
-            greeting,
-            firstName,
-            profile,
+      padding: const EdgeInsets.all(24),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1150),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // WELCOME + AI ENTRY POINT
+              _welcomeSection(context, greeting, firstName, profile, aiManager),
+
+              const SizedBox(height: 24),
+
+              // CAREER GOAL & OVERALL ROADMAP PROGRESS
+              _careerCard(context, app, taskProvider),
+
+              const SizedBox(height: 22),
+
+              // LIVE STATISTICS (100% real local data)
+              _statisticsSection(context, app, taskProvider, planProvider),
+
+              const SizedBox(height: 28),
+
+              // TODAY'S TASKS & UPCOMING DEADLINES
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  if (constraints.maxWidth > 760) {
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: _todayTasksSection(
+                            context,
+                            todayTasks,
+                            taskProvider,
+                          ),
+                        ),
+                        const SizedBox(width: 20),
+                        Expanded(
+                          child: _deadlinesSection(
+                            context,
+                            upcomingDeadlines,
+                            app.phases,
+                          ),
+                        ),
+                      ],
+                    );
+                  }
+                  return Column(
+                    children: [
+                      _todayTasksSection(context, todayTasks, taskProvider),
+                      const SizedBox(height: 24),
+                      _deadlinesSection(context, upcomingDeadlines, app.phases),
+                    ],
+                  );
+                },
+              ),
+
+              const SizedBox(height: 28),
+
+              // ACTIVE ROADMAP PREVIEW & SKILLS OVERVIEW
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  if (constraints.maxWidth > 760) {
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: _roadmapSection(context, app)),
+                        const SizedBox(width: 20),
+                        Expanded(child: _skillsSection(context, app.skills)),
+                      ],
+                    );
+                  }
+                  return Column(
+                    children: [
+                      _roadmapSection(context, app),
+                      const SizedBox(height: 24),
+                      _skillsSection(context, app.skills),
+                    ],
+                  );
+                },
+              ),
+
+              const SizedBox(height: 28),
+
+              // STUDENT PROFILE SUMMARY
+              _studentInformationSection(context, profile),
+
+              const SizedBox(height: 28),
+            ],
           ),
-
-          const SizedBox(height: 28),
-
-          // CAREER GOAL
-          _careerCard(
-            context,
-            profile?.careerGoal,
-            provider.overallProgress,
-            provider.completedTasks,
-            provider.totalTasks,
-          ),
-
-          const SizedBox(height: 25),
-
-          // STATISTICS
-          _statisticsSection(
-            context,
-            provider,
-          ),
-
-          const SizedBox(height: 30),
-
-          // ROADMAP
-          const SectionHeader(
-            title: 'Learning Roadmap',
-            subtitle: 'Your current learning journey',
-          ),
-
-          const SizedBox(height: 15),
-
-          _roadmapSection(
-            context,
-            phases,
-          ),
-
-          const SizedBox(height: 30),
-
-          // SKILLS AND UPCOMING TASKS
-          LayoutBuilder(
-            builder: (context, constraints) {
-              if (constraints.maxWidth > 750) {
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: _skillsSection(
-                        context,
-                        skills,
-                      ),
-                    ),
-                    const SizedBox(width: 20),
-                    Expanded(
-                      child: _milestonesSection(
-                        context,
-                        upcomingTasks,
-                      ),
-                    ),
-                  ],
-                );
-              }
-
-              return Column(
-                children: [
-                  _skillsSection(
-                    context,
-                    skills,
-                  ),
-                  const SizedBox(height: 25),
-                  _milestonesSection(
-                    context,
-                    upcomingTasks,
-                  ),
-                ],
-              );
-            },
-          ),
-
-          const SizedBox(height: 30),
-
-          // STUDENT INFORMATION
-          _studentInformationSection(
-            context,
-            profile,
-          ),
-
-          const SizedBox(height: 30),
-        ],
+        ),
       ),
     );
   }
 
-  // =========================================================
-  // GREETING
-  // =========================================================
-
   String _getGreeting() {
     final hour = DateTime.now().hour;
-
     if (hour < 12) return 'Good morning';
     if (hour < 17) return 'Good afternoon';
-
     return 'Good evening';
   }
 
   Widget _welcomeSection(
-      BuildContext context,
-      String greeting,
-      String name,
-      dynamic profile,
-      ) {
+    BuildContext context,
+    String greeting,
+    String name,
+    dynamic profile,
+    AIConnectionManager aiManager,
+  ) {
     final theme = Theme.of(context);
-
-    String subtitle = 'Here is your learning overview.';
-
+    final details = <String>[];
     if (profile != null) {
-      final details = <String>[];
-
-      if (profile.degree != null &&
-          profile.degree.toString().trim().isNotEmpty) {
-        details.add(profile.degree.toString());
-      }
-
-      if (profile.branch != null &&
-          profile.branch.toString().trim().isNotEmpty) {
-        details.add(profile.branch.toString());
-      }
-
-      if (profile.semester != null &&
-          profile.semester.toString().trim().isNotEmpty) {
-        details.add('Semester ${profile.semester}');
-      }
-
-      if (details.isNotEmpty) {
-        subtitle = details.join(' • ');
+      if (profile.degree != null) details.add(profile.degree.toString());
+      if (profile.branch != null) details.add(profile.branch.toString());
+      if (profile.semester != null) {
+        details.add('${profile.semester}');
       }
     }
+    final subtitle = details.isNotEmpty
+        ? details.join(' • ')
+        : 'Your personalized SkillPathAI workspace';
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Wrap(
+      spacing: 16,
+      runSpacing: 12,
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Text(
-          '$greeting, $name 👋',
-          style: theme.textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '$greeting, $name',
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              subtitle,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.hintColor,
+              ),
+            ),
+          ],
         ),
-
-        const SizedBox(height: 7),
-
-        Text(
-          subtitle,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.hintColor,
+        FilledButton.icon(
+          onPressed: () => onNavigate?.call(4),
+          icon: const Icon(Icons.auto_awesome, size: 18),
+          label: Text(
+            aiManager.isConnected ? 'Ask AI (Connected)' : 'Open AI Assistant',
           ),
         ),
       ],
     );
   }
 
-  // =========================================================
-  // CAREER CARD
-  // =========================================================
-
   Widget _careerCard(
-      BuildContext context,
-      String? careerGoal,
-      double progress,
-      int completedTasks,
-      int totalTasks,
-      ) {
-    final goal = careerGoal?.trim().isNotEmpty == true
-        ? careerGoal!.trim()
-        : 'Career goal not set';
-
-    final percentage = (progress * 100).round();
+    BuildContext context,
+    AppProvider app,
+    TaskProvider taskProvider,
+  ) {
+    final goal = app.studentProfile?.careerGoal?.trim().isNotEmpty == true
+        ? app.studentProfile!.careerGoal!.trim()
+        : app.roadmapTitle;
+    final totalDone = app.completedTasks + taskProvider.completedCount;
+    final totalItems = app.totalTasks + taskProvider.totalCount;
+    final overall = totalItems == 0 ? 0.0 : totalDone / totalItems;
+    final percentage = (overall * 100).round();
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(25),
+      padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [
-            Color(0xFF6558E8),
-            Color(0xFF8275F5),
-          ],
+          colors: [Color(0xFF6558E8), Color(0xFF8275F5)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(20),
       ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final compact = constraints.maxWidth < 450;
-
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
             children: [
-              Row(
-                children: [
-                  const Icon(
-                    Icons.flag_outlined,
-                    color: Colors.white70,
-                  ),
-
-                  const SizedBox(width: 9),
-
-                  const Text(
-                    'YOUR CAREER GOAL',
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 1.2,
-                      fontSize: 11,
-                    ),
-                  ),
-
-                  const Spacer(),
-
-                  const Icon(
-                    Icons.auto_awesome,
-                    color: Colors.white70,
-                    size: 19,
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 22),
-
+              Icon(Icons.flag_outlined, color: Colors.white70, size: 18),
+              SizedBox(width: 8),
               Text(
-                goal,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 27,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-
-              const SizedBox(height: 8),
-
-              Text(
-                'Your learning journey towards your career goal.',
-                style: const TextStyle(
+                'CAREER GOAL & OVERALL PROGRESS',
+                style: TextStyle(
                   color: Colors.white70,
-                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 1.1,
+                  fontSize: 11,
                 ),
               ),
-
-              const SizedBox(height: 25),
-
-              if (compact)
-                Column(
+            ],
+          ),
+          const SizedBox(height: 16),
+          Text(
+            goal,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 25,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Active roadmap: ${app.roadmapTitle} '
+            '(${app.completedPhases}/${app.phases.length} phases completed)',
+            style: const TextStyle(color: Colors.white70, fontSize: 13),
+          ),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _careerProgress(
-                      progress,
-                      completedTasks,
-                      totalTasks,
-                    ),
-
-                    const SizedBox(height: 18),
-
-                    _careerPercentage(percentage),
-                  ],
-                )
-              else
-                Row(
-                  children: [
-                    Expanded(
-                      child: _careerProgress(
-                        progress,
-                        completedTasks,
-                        totalTasks,
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(20),
+                      child: LinearProgressIndicator(
+                        value: overall,
+                        minHeight: 8,
+                        backgroundColor: Colors.white30,
+                        color: Colors.white,
                       ),
                     ),
-
-                    const SizedBox(width: 30),
-
-                    _careerPercentage(percentage),
+                    const SizedBox(height: 8),
+                    Text(
+                      '$totalDone of $totalItems total learning items completed',
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 11,
+                      ),
+                    ),
                   ],
                 ),
+              ),
+              const SizedBox(width: 24),
+              Text(
+                '$percentage%',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 27,
+                ),
+              ),
             ],
-          );
-        },
+          ),
+        ],
       ),
     );
   }
-
-  Widget _careerProgress(
-      double progress,
-      int completedTasks,
-      int totalTasks,
-      ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'ROADMAP COMPLETION',
-          style: TextStyle(
-            color: Colors.white70,
-            fontSize: 10,
-            letterSpacing: 1,
-          ),
-        ),
-
-        const SizedBox(height: 12),
-
-        ClipRRect(
-          borderRadius: BorderRadius.circular(20),
-          child: LinearProgressIndicator(
-            value: progress,
-            minHeight: 8,
-            backgroundColor: Colors.white30,
-            color: Colors.white,
-          ),
-        ),
-
-        const SizedBox(height: 8),
-
-        Text(
-          '$completedTasks of $totalTasks tasks completed',
-          style: const TextStyle(
-            color: Colors.white70,
-            fontSize: 11,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _careerPercentage(int percentage) {
-    return Text(
-      '$percentage%',
-      style: const TextStyle(
-        color: Colors.white,
-        fontWeight: FontWeight.bold,
-        fontSize: 27,
-      ),
-    );
-  }
-
-  // =========================================================
-  // STATISTICS
-  // =========================================================
 
   Widget _statisticsSection(
-      BuildContext context,
-      AppProvider provider,
-      ) {
+    BuildContext context,
+    AppProvider app,
+    TaskProvider taskProvider,
+    StudyPlanProvider planProvider,
+  ) {
+    final cards = [
+      StatCard(
+        title: 'Tracked Skills',
+        value: '${app.totalSkills}',
+        icon: Icons.psychology_outlined,
+        color: Colors.blue,
+        subtitle:
+            'Avg ${(app.averageSkillProgress * 100).round()}% proficiency',
+      ),
+      StatCard(
+        title: 'Roadmap Phases',
+        value: '${app.completedPhases}/${app.phases.length}',
+        icon: Icons.route_outlined,
+        color: AppTheme.primary,
+        subtitle: '${app.completedTasks}/${app.totalTasks} items done',
+      ),
+      StatCard(
+        title: 'Tasks Completed',
+        value: '${taskProvider.completedCount}/${taskProvider.totalCount}',
+        icon: Icons.task_alt_outlined,
+        color: Colors.green,
+        subtitle: '${taskProvider.todayTasks.length} due today',
+      ),
+      StatCard(
+        title: 'Planned Hours',
+        value: '${planProvider.totalCompletedHours.toStringAsFixed(1)}h',
+        icon: Icons.schedule_outlined,
+        color: Colors.orange,
+        subtitle:
+            'of ${planProvider.totalPlannedHours.toStringAsFixed(1)}h scheduled',
+      ),
+    ];
+
     return LayoutBuilder(
       builder: (context, constraints) {
-        final columns = constraints.maxWidth > 750
-            ? 3
-            : constraints.maxWidth > 400
+        final columns = constraints.maxWidth >= 900
+            ? 4
+            : constraints.maxWidth >= 500
             ? 2
             : 1;
 
-        final cards = [
-          StatCard(
-            title: 'Tracked Skills',
-            value: provider.totalSkills.toString().padLeft(2, '0'),
-            icon: Icons.psychology_outlined,
-            color: Colors.blue,
-            subtitle: 'Your skill collection',
-          ),
-
-          StatCard(
-            title: 'Learning Hours',
-            value: '—',
-            icon: Icons.schedule_outlined,
-            color: Colors.orange,
-            subtitle: 'Session tracking not available',
-          ),
-
-          StatCard(
-            title: 'Tasks Completed',
-            value: provider.completedTasks.toString(),
-            icon: Icons.task_alt_outlined,
-            color: Colors.green,
-            subtitle: 'Out of ${provider.totalTasks} tasks',
-          ),
-        ];
-
         return GridView.count(
           crossAxisCount: columns,
-          crossAxisSpacing: 15,
-          mainAxisSpacing: 15,
+          crossAxisSpacing: 14,
+          mainAxisSpacing: 14,
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          childAspectRatio: columns == 1 ? 3.0 : 1.65,
+          childAspectRatio: columns == 1 ? 3.2 : 1.75,
           children: cards,
         );
       },
     );
   }
 
-  // =========================================================
-  // ROADMAP
-  // =========================================================
-
-  Widget _roadmapSection(
-      BuildContext context,
-      List<RoadmapPhaseModel> phases,
-      ) {
-    if (phases.isEmpty) {
-      return _emptyCard(
-        context,
-        Icons.route_outlined,
-        'No roadmap available',
-        'Your learning roadmap will appear here.',
-      );
-    }
-
-    final tasks = <Widget>[];
-
-    for (final phase in phases) {
-      for (final task in phase.tasks) {
-        if (tasks.length >= 5) break;
-
-        tasks.add(
-          _roadmapItem(
-            context,
-            task,
-          ),
-        );
-      }
-
-      if (tasks.length >= 5) break;
-    }
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _todayTasksSection(
+    BuildContext context,
+    List<TaskModel> todayTasks,
+    TaskProvider taskProvider,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            ...tasks,
-
-            const SizedBox(height: 10),
-
-            if (phases.isNotEmpty)
-              Text(
-                '${phases.length} learning phases in your roadmap',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).hintColor,
-                ),
-              ),
+            const SectionHeader(
+              title: "Today's Tasks",
+              subtitle: 'Scheduled for today',
+            ),
+            TextButton(
+              onPressed: () => onNavigate?.call(2),
+              child: const Text('View all'),
+            ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _roadmapItem(
-      BuildContext context,
-      RoadmapTaskModel task,
-      ) {
-    final theme = Theme.of(context);
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 20),
-      child: Row(
-        children: [
-          Icon(
-            task.completed
-                ? Icons.check_circle_rounded
-                : Icons.circle_outlined,
-            color: task.completed
-                ? Colors.green
-                : AppTheme.primary,
-            size: 22,
-          ),
-
-          const SizedBox(width: 14),
-
-          Expanded(
-            child: Text(
-              task.title,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-                decoration: task.completed
-                    ? TextDecoration.lineThrough
-                    : null,
-                color: task.completed
-                    ? theme.hintColor
-                    : null,
-              ),
-            ),
-          ),
-
-          Text(
-            task.completed ? 'Completed' : 'Pending',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: task.completed
-                  ? Colors.green
-                  : theme.hintColor,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // =========================================================
-  // SKILLS
-  // =========================================================
-
-  Widget _skillsSection(
-      BuildContext context,
-      List<SkillModel> skills,
-      ) {
-    final displayedSkills = skills.take(5).toList();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SectionHeader(
-          title: 'Skills Overview',
-          subtitle: 'Your current skill levels',
-        ),
-
-        const SizedBox(height: 15),
-
+        const SizedBox(height: 12),
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: skills.isEmpty
+            padding: const EdgeInsets.all(14),
+            child: todayTasks.isEmpty
                 ? _emptyContent(
-              context,
-              'No skills added yet.',
-            )
-                : Column(
-              children: displayedSkills.map((skill) {
-                return _skillItem(
-                  context,
-                  skill,
-                );
-              }).toList(),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _skillItem(
-      BuildContext context,
-      SkillModel skill,
-      ) {
-    final theme = Theme.of(context);
-
-    final progress = skill.progress.clamp(0.0, 1.0);
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  skill.name,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-
-              Text(
-                '${(progress * 100).round()}%',
-                style: theme.textTheme.bodySmall,
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 5),
-
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              skill.level,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.hintColor,
-                fontSize: 11,
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 9),
-
-          LinearProgressIndicator(
-            value: progress,
-            minHeight: 7,
-            borderRadius: BorderRadius.circular(10),
-            backgroundColor: theme.dividerColor.withValues(
-              alpha: 0.2,
-            ),
-            color: AppTheme.primary,
-          ),
-        ],
-      ),
-    );
-  }
-
-  // =========================================================
-  // UPCOMING TASKS
-  // =========================================================
-
-  List<RoadmapTaskModel> _getUpcomingTasks(
-      List<RoadmapPhaseModel> phases,
-      ) {
-    final tasks = <RoadmapTaskModel>[];
-
-    for (final phase in phases) {
-      for (final task in phase.tasks) {
-        if (!task.completed) {
-          tasks.add(task);
-        }
-
-        if (tasks.length >= 3) {
-          return tasks;
-        }
-      }
-    }
-
-    return tasks;
-  }
-
-  Widget _milestonesSection(
-      BuildContext context,
-      List<RoadmapTaskModel> upcomingTasks,
-      ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SectionHeader(
-          title: 'Upcoming Goals',
-          subtitle: 'Your next learning tasks',
-        ),
-
-        const SizedBox(height: 15),
-
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: upcomingTasks.isEmpty
-                ? _emptyContent(
-              context,
-              'All roadmap tasks completed!',
-            )
-                : Column(
-              children: [
-                for (int i = 0; i < upcomingTasks.length; i++) ...[
-                  _milestone(
                     context,
-                    upcomingTasks[i],
+                    'No tasks scheduled for today. Open Tasks to add or generate some with AI.',
+                  )
+                : Column(
+                    children: todayTasks.take(5).map((task) {
+                      return CheckboxListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        value: task.isCompleted,
+                        activeColor: AppTheme.primary,
+                        onChanged: (_) =>
+                            taskProvider.toggleTaskCompletion(task.id),
+                        title: Text(
+                          task.title,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            decoration: task.isCompleted
+                                ? TextDecoration.lineThrough
+                                : null,
+                          ),
+                        ),
+                        subtitle: Text(
+                          '${task.priority.label} • ${task.estimatedHours.toStringAsFixed(1)}h',
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                      );
+                    }).toList(),
                   ),
-
-                  if (i != upcomingTasks.length - 1)
-                    const Divider(height: 30),
-                ],
-              ],
-            ),
           ),
         ),
       ],
     );
   }
 
-  Widget _milestone(
-      BuildContext context,
-      RoadmapTaskModel task,
-      ) {
-    return Row(
+  Widget _deadlinesSection(
+    BuildContext context,
+    List<TaskModel> deadlines,
+    List<RoadmapPhaseModel> phases,
+  ) {
+    final theme = Theme.of(context);
+    final nextRoadmapTasks = phases
+        .expand((p) => p.tasks.where((t) => !t.completed))
+        .take(3)
+        .toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: AppTheme.primary.withValues(alpha: 0.10),
-            borderRadius: BorderRadius.circular(11),
-          ),
-          child: const Icon(
-            Icons.flag_outlined,
-            color: AppTheme.primary,
-            size: 21,
-          ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const SectionHeader(
+              title: 'Upcoming Deadlines',
+              subtitle: 'Due soon & next milestones',
+            ),
+            TextButton(
+              onPressed: () => onNavigate?.call(3),
+              child: const Text('Planner'),
+            ),
+          ],
         ),
-
-        const SizedBox(width: 13),
-
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                task.title,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                ),
-              ),
-
-              const SizedBox(height: 5),
-
-              Text(
-                'Upcoming learning task',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: Theme.of(context).hintColor,
-                ),
-              ),
-            ],
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: deadlines.isEmpty && nextRoadmapTasks.isEmpty
+                ? _emptyContent(context, 'You are all caught up!')
+                : Column(
+                    children: [
+                      ...deadlines.map(
+                        (task) => ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(
+                            task.isOverdue
+                                ? Icons.warning_amber_rounded
+                                : Icons.event_outlined,
+                            color: task.isOverdue
+                                ? Colors.redAccent
+                                : AppTheme.primary,
+                          ),
+                          title: Text(
+                            task.title,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          subtitle: Text(
+                            task.dueDate != null
+                                ? '${task.isOverdue ? "Overdue • " : ""}${DateFormat('dd MMM yyyy').format(task.dueDate!)}'
+                                : 'No date',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: task.isOverdue
+                                  ? Colors.redAccent
+                                  : theme.hintColor,
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (deadlines.isEmpty)
+                        ...nextRoadmapTasks.map(
+                          (task) => ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            leading: const Icon(
+                              Icons.flag_outlined,
+                              color: AppTheme.primary,
+                            ),
+                            title: Text(
+                              task.title,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            subtitle: Text(
+                              'Next roadmap item • ${task.estimatedHours.toStringAsFixed(1)}h',
+                              style: const TextStyle(fontSize: 11),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
           ),
         ),
       ],
     );
   }
 
-  // =========================================================
-  // STUDENT INFORMATION
-  // =========================================================
+  Widget _roadmapSection(BuildContext context, AppProvider app) {
+    final phases = app.phases;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const SectionHeader(
+              title: 'Active Roadmap',
+              subtitle: 'Progress by phase',
+            ),
+            TextButton(
+              onPressed: () => onNavigate?.call(1),
+              child: const Text('Open'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: phases.isEmpty
+                ? _emptyContent(
+                    context,
+                    'No active roadmap. Open Roadmap to generate one with AI.',
+                  )
+                : Column(
+                    children: phases.take(5).map((phase) {
+                      final pct = (phase.progress * 100).round();
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    phase.title,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  '$pct%',
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            LinearProgressIndicator(
+                              value: phase.progress,
+                              minHeight: 6,
+                              borderRadius: BorderRadius.circular(10),
+                              color: pct == 100
+                                  ? Colors.green
+                                  : AppTheme.primary,
+                            ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
 
-  Widget _studentInformationSection(
-      BuildContext context,
-      dynamic profile,
-      ) {
+  Widget _skillsSection(BuildContext context, List<SkillModel> skills) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const SectionHeader(
+              title: 'Skills Overview',
+              subtitle: 'Top tracked skills',
+            ),
+            TextButton(
+              onPressed: () => onNavigate?.call(5),
+              child: const Text('Manage'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: skills.isEmpty
+                ? _emptyContent(context, 'No skills tracked yet.')
+                : Column(
+                    children: skills.take(5).map((skill) {
+                      final p = skill.progress.clamp(0.0, 1.0);
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    '${skill.name} • ${skill.level}',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  '${(p * 100).round()}%',
+                                  style: theme.textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            LinearProgressIndicator(
+                              value: p,
+                              minHeight: 6,
+                              borderRadius: BorderRadius.circular(10),
+                              color: AppTheme.primary,
+                            ),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                  ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _studentInformationSection(BuildContext context, dynamic profile) {
     if (profile == null) return const SizedBox.shrink();
 
-    final information = <MapEntry<String, String>>[];
-
-    void addInformation(String label, dynamic value) {
+    final entries = <MapEntry<String, String>>[];
+    void add(String label, dynamic value) {
       if (value != null && value.toString().trim().isNotEmpty) {
-        information.add(
-          MapEntry(label, value.toString()),
-        );
+        entries.add(MapEntry(label, value.toString()));
       }
     }
 
-    addInformation('College', profile.college);
-    addInformation('Degree', profile.degree);
-    addInformation('Branch', profile.branch);
-    addInformation('Semester', profile.semester);
-    addInformation('Graduation Year', profile.graduationYear);
-    addInformation('Preferred Role', profile.preferredJobRole);
+    add('College', profile.college);
+    add('Degree', profile.degree);
+    add('Branch', profile.branch);
+    add('Semester', profile.semester);
+    add('Graduation Year', profile.graduationYear);
+    add('Preferred Role', profile.preferredJobRole);
+    add('Domain', profile.preferredDomain);
+    if (profile.dailyAvailableHours != null) {
+      add('Daily Study Hours', '${profile.dailyAvailableHours} hrs/day');
+    }
 
-    if (information.isEmpty) return const SizedBox.shrink();
+    if (entries.isEmpty) return const SizedBox.shrink();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SectionHeader(
           title: 'Your Profile',
-          subtitle: 'Your education and career information',
+          subtitle: 'Academic and career summary',
         ),
-
-        const SizedBox(height: 15),
-
+        const SizedBox(height: 12),
         Card(
           child: Padding(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(18),
             child: Column(
-              children: information.map((item) {
+              children: entries.map((item) {
                 return Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
+                  padding: const EdgeInsets.only(bottom: 10),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -816,9 +696,6 @@ class DashboardScreen extends StatelessWidget {
                           ),
                         ),
                       ),
-
-                      const SizedBox(width: 15),
-
                       Expanded(
                         child: Text(
                           item.value,
@@ -840,65 +717,13 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 
-  // =========================================================
-  // EMPTY STATES
-  // =========================================================
-
-  Widget _emptyCard(
-      BuildContext context,
-      IconData icon,
-      String title,
-      String subtitle,
-      ) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(25),
-        child: Column(
-          children: [
-            Icon(
-              icon,
-              size: 35,
-              color: Theme.of(context).hintColor,
-            ),
-
-            const SizedBox(height: 12),
-
-            Text(
-              title,
-              style: const TextStyle(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-
-            const SizedBox(height: 5),
-
-            Text(
-              subtitle,
-              style: TextStyle(
-                color: Theme.of(context).hintColor,
-                fontSize: 12,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _emptyContent(
-      BuildContext context,
-      String message,
-      ) {
+  Widget _emptyContent(BuildContext context, String message) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 20),
+      padding: const EdgeInsets.symmetric(vertical: 16),
       child: Center(
         child: Text(
           message,
-          style: TextStyle(
-            color: Theme.of(context).hintColor,
-            fontSize: 13,
-          ),
+          style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12),
           textAlign: TextAlign.center,
         ),
       ),

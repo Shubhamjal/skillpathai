@@ -17,13 +17,11 @@ class AIMessageBubble extends StatelessWidget {
     final theme = Theme.of(context);
 
     return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: 7,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
       child: Row(
-        mainAxisAlignment:
-        isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
+        mainAxisAlignment: isUser
+            ? MainAxisAlignment.end
+            : MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (!isUser) ...[
@@ -74,10 +72,7 @@ class AIMessageBubble extends StatelessWidget {
 
                 if (timestamp != null) ...[
                   const SizedBox(height: 4),
-                  Text(
-                    timestamp!,
-                    style: theme.textTheme.labelSmall,
-                  ),
+                  Text(timestamp!, style: theme.textTheme.labelSmall),
                 ],
               ],
             ),

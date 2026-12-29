@@ -1,4 +1,3 @@
-
 import 'ai_message_model.dart';
 
 class AIConversationModel {
@@ -56,33 +55,31 @@ class AIConversationModel {
     return {
       'id': id,
       'title': title,
-      'messages': messages
-          .map((message) => message.toJson())
-          .toList(),
+      'messages': messages.map((message) => message.toJson()).toList(),
       'createdAt': createdAt.toIso8601String(),
       'updatedAt': updatedAt.toIso8601String(),
     };
   }
 
-  factory AIConversationModel.fromJson(
-      Map<String, dynamic> json,
-      ) {
+  factory AIConversationModel.fromJson(Map<String, dynamic> json) {
+    final rawMessages = json['messages'];
+    final messages = rawMessages is List
+        ? rawMessages
+              .whereType<Map>()
+              .map(
+                (message) =>
+                    AIMessageModel.fromJson(Map<String, dynamic>.from(message)),
+              )
+              .toList()
+        : <AIMessageModel>[];
+
+    final now = DateTime.now();
     return AIConversationModel(
-      id: json['id'] as String,
-      title: json['title'] as String,
-      messages: (json['messages'] as List<dynamic>? ?? [])
-          .map(
-            (message) => AIMessageModel.fromJson(
-          Map<String, dynamic>.from(message as Map),
-        ),
-      )
-          .toList(),
-      createdAt: DateTime.parse(
-        json['createdAt'] as String,
-      ),
-      updatedAt: DateTime.parse(
-        json['updatedAt'] as String,
-      ),
+      id: json['id']?.toString() ?? '',
+      title: json['title']?.toString() ?? 'Conversation',
+      messages: messages,
+      createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? '') ?? now,
+      updatedAt: DateTime.tryParse(json['updatedAt']?.toString() ?? '') ?? now,
     );
   }
 }

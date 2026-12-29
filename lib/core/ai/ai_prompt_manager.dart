@@ -1,5 +1,6 @@
-import 'package:skillpathai/core/ai/ai_config.dart';
+import 'dart:convert';
 
+import 'ai_config.dart';
 
 enum AITaskType {
   general,
@@ -7,12 +8,124 @@ enum AITaskType {
   skillGapAnalysis,
   learningRoadmap,
   studyPlanning,
+  taskGeneration,
   progressAnalysis,
   projectRecommendation,
 }
 
 class AIPromptManager {
   AIPromptManager._();
+
+  // ==========================================
+  // JSON SCHEMAS (CENTRALIZED)
+  // ==========================================
+
+  static const String roadmapJsonSchema = '''
+{
+  "title": "Android Developer Roadmap",
+  "description": "Personalized learning roadmap",
+  "phases": [
+    {
+      "title": "Programming Fundamentals",
+      "subtitle": "Build strong foundations",
+      "duration": "3 weeks",
+      "tasks": [
+        {
+          "title": "Learn Kotlin fundamentals",
+          "description": "Variables, functions, classes and collections",
+          "estimatedHours": 8,
+          "priority": "high"
+        }
+      ]
+    }
+  ]
+}
+Rules for JSON:
+- Output ONLY valid JSON matching the object structure above.
+- Include 4 to 6 realistic phases.
+- Include 3 to 6 actionable tasks per phase.
+- priority must be one of: "low", "medium", "high".
+- estimatedHours must be a positive number (e.g. 2, 4, 8).
+- Do NOT include IDs, markdown fences, or commentary outside JSON.
+''';
+
+  static const String tasksJsonSchema = '''
+{
+  "title": "Study Tasks Plan",
+  "summary": "Realistic tasks tailored to your available hours",
+  "tasks": [
+    {
+      "title": "Practice Kotlin collections",
+      "description": "Solve 5 exercises using List, Set, and Map",
+      "relatedPhaseTitle": "Programming Fundamentals",
+      "estimatedHours": 1.5,
+      "priority": "high",
+      "dayOffset": 0
+    }
+  ]
+}
+Rules for JSON:
+- Output ONLY valid JSON matching the object structure above.
+- Include 3 to 8 specific, actionable tasks.
+- priority must be one of: "low", "medium", "high".
+- estimatedHours must be a positive number between 0.25 and 12.
+- dayOffset is an integer number of days from the target start date (0 = first day, 1 = next day, etc.).
+- Do NOT include IDs, markdown fences, or commentary outside JSON.
+''';
+
+  static const String studyPlanJsonSchema = '''
+{
+  "title": "Weekly Study Plan",
+  "description": "Balanced 7-day learning plan",
+  "sessions": [
+    {
+      "title": "Kotlin Basics & Syntax",
+      "topic": "Variables, control flow, functions",
+      "dayOffset": 0,
+      "startTime": "18:00",
+      "durationHours": 1.5,
+      "priority": "high",
+      "relatedPhaseTitle": "Programming Fundamentals",
+      "notes": "Focus on writing small runnable examples"
+    }
+  ]
+}
+Rules for JSON:
+- Output ONLY valid JSON matching the object structure above.
+- Include 5 to 14 sessions across dayOffset 0 to 6.
+- startTime must use 24-hour HH:MM format (e.g. "09:00", "18:30").
+- durationHours must be a positive number between 0.5 and 6.
+- priority must be one of: "low", "medium", "high".
+- Respect the student's daily available study hours per day.
+- Do NOT include IDs, markdown fences, or commentary outside JSON.
+''';
+
+  static const String skillGapJsonSchema = '''
+{
+  "summary": "Brief analysis of current strengths and skill gaps",
+  "strengths": ["Python", "Dart"],
+  "recommendations": [
+    {
+      "name": "System Design",
+      "category": "Architecture",
+      "reason": "Important for backend and software engineering interviews",
+      "priority": "high",
+      "targetLevel": "Intermediate",
+      "suggestedProject": "Design a URL shortener API"
+    }
+  ]
+}
+Rules for JSON:
+- Output ONLY valid JSON matching the object structure above.
+- Recommend 4 to 7 relevant skills the student does NOT already have at an advanced level.
+- category should be concise (e.g. "Programming", "Development", "AI & ML", "Database", "Cloud", "Tools").
+- priority must be one of: "low", "medium", "high".
+- Do NOT include markdown fences or commentary outside JSON.
+''';
+
+  // ==========================================
+  // SYSTEM PROMPTS
+  // ==========================================
 
   static String getSystemPrompt({
     required AITaskType task,
@@ -21,109 +134,59 @@ class AIPromptManager {
     final context = _formatStudentContext(studentContext);
 
     final taskInstructions = switch (task) {
-      AITaskType.general => '''
-You are a helpful personal AI assistant.
-
-Help the student with academics, programming,
-productivity, technical questions and daily planning.
-
-Keep answers practical and easy to understand.
+      AITaskType.general =>
+        '''
+You are SkillPathAI, a helpful personal student assistant.
+Help with academics, programming, career advice, study planning,
+roadmap explanations, and progress analysis.
+Use the student context below to personalize every answer.
 ''',
-
-      AITaskType.careerGuidance => '''
+      AITaskType.careerGuidance =>
+        '''
 You are an experienced career guidance assistant.
-
-Analyze the student's interests, education,
-technical abilities and career goals.
-
-Provide:
-1. Suitable career paths.
-2. Required technical skills.
-3. Industry expectations.
-4. Recommended learning resources.
-5. Practical next steps.
-
-Avoid unrealistic career promises.
+Analyze the student's education, technical abilities, and career goals.
+Provide suitable career paths, required skills, industry expectations,
+learning resources, and realistic next steps.
 ''',
-
-      AITaskType.skillGapAnalysis => '''
+      AITaskType.skillGapAnalysis =>
+        '''
 You are a technical skill assessment assistant.
-
-Analyze the student's existing skills against
-their desired career.
-
-Provide:
-1. Existing strengths.
-2. Missing skills.
-3. Important skills to improve.
-4. Priority levels.
-5. Practical exercises and projects.
-
-Do not invent skills or experience.
+Compare the student's existing skills against their career goal.
+Identify strengths, missing skills, priority levels, and practice projects.
+Do not invent skills the student did not list.
 ''',
-
-      AITaskType.learningRoadmap => '''
+      AITaskType.learningRoadmap =>
+        '''
 You are a professional learning roadmap designer.
-
-Create structured learning plans with:
-
-1. Learning phases.
-2. Topics in each phase.
-3. Estimated duration.
-4. Practical assignments.
-5. Projects.
-6. Expected outcomes.
-
-Make the roadmap realistic for the student's
-available time and current skill level.
+Create structured, realistic learning roadmaps with phases, topics,
+durations, actionable tasks, estimated hours, and priorities tailored
+to the student's current level and daily available study hours.
 ''',
-
-      AITaskType.studyPlanning => '''
+      AITaskType.studyPlanning =>
+        '''
 You are an academic study planning assistant.
-
-Help organize:
-1. Daily study sessions.
-2. Weekly learning goals.
-3. Assignment deadlines.
-4. Revision schedules.
-5. Examination preparation.
-
-Prioritize important deadlines and realistic
-daily workloads.
-
-Do not claim that calendar events have been
-created. The application handles that separately.
+Organize realistic daily and weekly study sessions based on the student's
+roadmap, pending tasks, deadlines, and daily available study hours.
+Do not claim calendar events were saved; the app handles persistence.
 ''',
-
-      AITaskType.progressAnalysis => '''
+      AITaskType.taskGeneration =>
+        '''
+You are a study task breakdown assistant.
+Break learning goals and roadmap phases into clear, bite-sized,
+actionable study tasks with realistic hour estimates and priorities.
+''',
+      AITaskType.progressAnalysis =>
+        '''
 You are a student progress analysis assistant.
-
-Analyze the available learning and completion data.
-
-Provide:
-1. Progress summary.
-2. Completed goals.
-3. Areas requiring improvement.
-4. Potential delays.
-5. Recommended next actions.
-
-Never invent progress statistics.
+Analyze the student's actual roadmap, task, and skill completion data.
+Provide an honest progress summary, strengths, bottlenecks, and concrete
+next actions. Never invent statistics.
 ''',
-
-      AITaskType.projectRecommendation => '''
+      AITaskType.projectRecommendation =>
+        '''
 You are a software project mentor.
-
-Recommend practical projects based on the
-student's current technical skills and career goals.
-
-For each project include:
-1. Project idea.
-2. Problem it solves.
-3. Recommended technology stack.
-4. Main features.
-5. Skills developed.
-6. Difficulty level.
-7. Possible improvements.
+Recommend practical portfolio projects aligned with the student's skills
+and career goal, including problem, stack, key features, and difficulty.
 ''',
     };
 
@@ -137,24 +200,24 @@ STUDENT CONTEXT:
 $context
 
 GENERAL RULES:
-- Use clear headings and structured responses.
-- Explain technical concepts in simple language.
-- Give actionable recommendations.
-- Do not fabricate student information.
-- Mention assumptions when information is incomplete.
-- Keep recommendations realistic.
+- Use clear headings and concise bullet points when helpful.
+- Match the student's preferred language and AI response style if specified in context.
+- Do not fabricate student data or progress numbers.
+- Keep recommendations realistic and actionable.
 ''';
   }
 
-  static String _formatStudentContext(
-      Map<String, dynamic>? context,
-      ) {
+  static String _formatStudentContext(Map<String, dynamic>? context) {
     if (context == null || context.isEmpty) {
       return 'No student profile information available yet.';
     }
 
-    return context.entries
-        .map((entry) => '${entry.key}: ${entry.value}')
-        .join('\n');
+    try {
+      return const JsonEncoder.withIndent('  ').convert(context);
+    } catch (_) {
+      return context.entries
+          .map((entry) => '${entry.key}: ${entry.value}')
+          .join('\n');
+    }
   }
 }

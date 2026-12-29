@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/student_profile_model.dart';
-import '../../providers/app_provider.dart';
 import '../../navigation/app_shell.dart';
+import '../../providers/app_provider.dart';
 
 class OnboardingScreen extends StatefulWidget {
   final VoidCallback onThemeToggle;
+  final bool isEditing;
 
   const OnboardingScreen({
     super.key,
     required this.onThemeToggle,
+    this.isEditing = false,
   });
 
   @override
@@ -24,7 +27,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final _nameController = TextEditingController();
   final _ageController = TextEditingController();
   final _locationController = TextEditingController();
-
   DateTime? _dateOfBirth;
 
   // EDUCATION INFORMATION
@@ -37,16 +39,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   // CAREER INFORMATION
   final _careerGoalController = TextEditingController();
   final _jobRoleController = TextEditingController();
+  final _domainController = TextEditingController();
   final _companiesController = TextEditingController();
 
-  // TECHNICAL INFORMATION
-  final _languagesController = TextEditingController();
-  final _frameworksController = TextEditingController();
-  final _toolsController = TextEditingController();
+  // TECHNICAL INFORMATION (multi-select chips + custom add)
+  final Set<String> _languages = {};
+  final Set<String> _frameworks = {};
+  final Set<String> _tools = {};
+  final Map<String, String> _skillLevels = {};
+  final _customLangController = TextEditingController();
+  final _customFrameworkController = TextEditingController();
+  final _customToolController = TextEditingController();
 
   // LEARNING INFORMATION
   final _dailyHoursController = TextEditingController();
-
   String? _learningPreference;
 
   // GOALS
@@ -57,33 +63,144 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   String? _preferredLanguage;
   String? _aiResponseStyle;
 
+  bool _loadedExisting = false;
   bool _isSaving = false;
+
+  static const List<String> _suggestedLanguages = [
+    'Python',
+    'Java',
+    'Kotlin',
+    'Dart',
+    'C++',
+    'C',
+    'JavaScript',
+    'TypeScript',
+    'SQL',
+    'Go',
+  ];
+
+  static const List<String> _suggestedFrameworks = [
+    'Flutter',
+    'React',
+    'Android SDK',
+    'Jetpack Compose',
+    'Node.js',
+    'Django',
+    'Spring Boot',
+    'FastAPI',
+    'PyTorch',
+    'TensorFlow',
+  ];
+
+  static const List<String> _suggestedTools = [
+    'Git',
+    'GitHub',
+    'VS Code',
+    'Android Studio',
+    'Docker',
+    'Postman',
+    'Linux',
+    'Figma',
+    'SQLite',
+  ];
+
+  static const List<String> _suggestedDomains = [
+    'Mobile Development',
+    'Web Development',
+    'AI & Machine Learning',
+    'Backend Engineering',
+    'Data Science',
+    'Cloud & DevOps',
+    'Cybersecurity',
+    'Competitive Programming / DSA',
+  ];
+
+  static const List<String> _learningStyles = [
+    'Video Tutorials',
+    'Reading Documentation',
+    'Practical Projects',
+    'Interactive Exercises',
+    'Mixed Learning',
+  ];
+
+  static const List<String> _languagesList = ['English', 'Hindi', 'Punjabi'];
+
+  static const List<String> _aiStyles = [
+    'Simple and Beginner Friendly',
+    'Detailed and Technical',
+    'Short and Direct',
+    'Step-by-Step Explanations',
+  ];
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_loadedExisting) return;
+    _loadedExisting = true;
+
+    final existing = context.read<AppProvider>().studentProfile;
+    if (existing != null) {
+      _nameController.text = existing.name;
+      _ageController.text = existing.age?.toString() ?? '';
+      _dateOfBirth = existing.dateOfBirth;
+      _locationController.text = existing.location ?? '';
+
+      _collegeController.text = existing.college ?? '';
+      _degreeController.text = existing.degree ?? '';
+      _branchController.text = existing.branch ?? '';
+      _semesterController.text = existing.semester ?? '';
+      _graduationYearController.text =
+          existing.graduationYear?.toString() ?? '';
+
+      _careerGoalController.text = existing.careerGoal ?? '';
+      _jobRoleController.text = existing.preferredJobRole ?? '';
+      _domainController.text = existing.preferredDomain ?? '';
+      _companiesController.text = existing.targetCompanies.join(', ');
+
+      _languages.addAll(existing.programmingLanguages);
+      _frameworks.addAll(existing.frameworks);
+      _tools.addAll(existing.tools);
+      _skillLevels.addAll(existing.skillLevels);
+
+      _dailyHoursController.text =
+          existing.dailyAvailableHours?.toString() ?? '';
+      _learningPreference =
+          _learningStyles.contains(existing.learningPreference)
+          ? existing.learningPreference
+          : null;
+
+      _shortTermGoalsController.text = existing.shortTermGoals.join(', ');
+      _longTermGoalsController.text = existing.longTermGoals.join(', ');
+
+      _preferredLanguage = _languagesList.contains(existing.preferredLanguage)
+          ? existing.preferredLanguage
+          : null;
+      _aiResponseStyle = _aiStyles.contains(existing.aiResponseStyle)
+          ? existing.aiResponseStyle
+          : null;
+    }
+  }
 
   @override
   void dispose() {
     _nameController.dispose();
     _ageController.dispose();
     _locationController.dispose();
-
     _collegeController.dispose();
     _degreeController.dispose();
     _branchController.dispose();
     _semesterController.dispose();
     _graduationYearController.dispose();
-
     _careerGoalController.dispose();
     _jobRoleController.dispose();
+    _domainController.dispose();
     _companiesController.dispose();
-
-    _languagesController.dispose();
-    _frameworksController.dispose();
-    _toolsController.dispose();
-
+    _customLangController.dispose();
+    _customFrameworkController.dispose();
+    _customToolController.dispose();
     _dailyHoursController.dispose();
-
     _shortTermGoalsController.dispose();
     _longTermGoalsController.dispose();
-
     super.dispose();
   }
 
@@ -96,13 +213,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return text.isEmpty ? null : text;
   }
 
-  int? _optionalInt(String value) {
-    return int.tryParse(value.trim());
-  }
+  int? _optionalInt(String value) => int.tryParse(value.trim());
 
-  double? _optionalDouble(String value) {
-    return double.tryParse(value.trim());
-  }
+  double? _optionalDouble(String value) => double.tryParse(value.trim());
 
   List<String> _parseList(String value) {
     return value
@@ -112,16 +225,27 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         .toList();
   }
 
+  void _addCustomChip(Set<String> target, TextEditingController controller) {
+    final items = _parseList(controller.text);
+    if (items.isEmpty) return;
+    setState(() {
+      for (final item in items) {
+        target.add(item);
+        _skillLevels.putIfAbsent(item, () => 'Beginner');
+      }
+      controller.clear();
+    });
+  }
+
   // ==========================================
   // DATE PICKER
   // ==========================================
 
   Future<void> _selectDateOfBirth() async {
     final now = DateTime.now();
-
     final selectedDate = await showDatePicker(
       context: context,
-      initialDate: _dateOfBirth ?? DateTime(now.year - 18),
+      initialDate: _dateOfBirth ?? DateTime(now.year - 19),
       firstDate: DateTime(1940),
       lastDate: now,
       helpText: 'Select your date of birth',
@@ -130,6 +254,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (selectedDate != null) {
       setState(() {
         _dateOfBirth = selectedDate;
+        if (_ageController.text.trim().isEmpty) {
+          var age = now.year - selectedDate.year;
+          if (now.month < selectedDate.month ||
+              (now.month == selectedDate.month && now.day < selectedDate.day)) {
+            age--;
+          }
+          if (age > 0) _ageController.text = age.toString();
+        }
       });
     }
   }
@@ -140,46 +272,45 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Future<void> _saveProfile() async {
     if (!_formKey.currentState!.validate()) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please fix the highlighted fields before saving.'),
+        ),
+      );
       return;
     }
 
-    setState(() {
-      _isSaving = true;
-    });
+    setState(() => _isSaving = true);
 
     try {
+      final activeSkills = {..._languages, ..._frameworks, ..._tools};
+      final filteredLevels = <String, String>{};
+      for (final skill in activeSkills) {
+        filteredLevels[skill] = _skillLevels[skill] ?? 'Beginner';
+      }
+
       final profile = StudentProfileModel(
         name: _nameController.text.trim(),
-
         age: _optionalInt(_ageController.text),
         dateOfBirth: _dateOfBirth,
         location: _optionalText(_locationController.text),
-
         college: _optionalText(_collegeController.text),
         degree: _optionalText(_degreeController.text),
         branch: _optionalText(_branchController.text),
         semester: _optionalText(_semesterController.text),
-        graduationYear:
-        _optionalInt(_graduationYearController.text),
-
+        graduationYear: _optionalInt(_graduationYearController.text),
         careerGoal: _optionalText(_careerGoalController.text),
         preferredJobRole: _optionalText(_jobRoleController.text),
+        preferredDomain: _optionalText(_domainController.text),
         targetCompanies: _parseList(_companiesController.text),
-
-        programmingLanguages:
-        _parseList(_languagesController.text),
-        frameworks: _parseList(_frameworksController.text),
-        tools: _parseList(_toolsController.text),
-
-        dailyAvailableHours:
-        _optionalDouble(_dailyHoursController.text),
+        programmingLanguages: _languages.toList(),
+        frameworks: _frameworks.toList(),
+        tools: _tools.toList(),
+        skillLevels: filteredLevels,
+        dailyAvailableHours: _optionalDouble(_dailyHoursController.text),
         learningPreference: _learningPreference,
-
-        shortTermGoals:
-        _parseList(_shortTermGoalsController.text),
-        longTermGoals:
-        _parseList(_longTermGoalsController.text),
-
+        shortTermGoals: _parseList(_shortTermGoalsController.text),
+        longTermGoals: _parseList(_longTermGoalsController.text),
         preferredLanguage: _preferredLanguage,
         aiResponseStyle: _aiResponseStyle,
       );
@@ -188,34 +319,55 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
       if (!mounted) return;
 
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) => AppShell(
-            onThemeToggle: widget.onThemeToggle,
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            widget.isEditing
+                ? 'Student profile updated successfully.'
+                : 'Profile saved! Welcome to SkillPathAI.',
           ),
         ),
       );
+
+      if (widget.isEditing) {
+        Navigator.pop(context, true);
+      } else {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => AppShell(onThemeToggle: widget.onThemeToggle),
+          ),
+        );
+      }
     } catch (error) {
       if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Unable to save profile: $error'),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Unable to save profile: $error')));
     } finally {
       if (mounted) {
-        setState(() {
-          _isSaving = false;
-        });
+        setState(() => _isSaving = false);
       }
     }
   }
 
   // ==========================================
-  // FORM FIELD
+  // UI BUILDERS
   // ==========================================
+
+  Widget _responsivePair(Widget first, Widget second, bool isWide) {
+    if (!isWide) {
+      return Column(children: [first, second]);
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: first),
+        const SizedBox(width: 16),
+        Expanded(child: second),
+      ],
+    );
+  }
 
   Widget _textField({
     required String label,
@@ -225,6 +377,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     TextInputType keyboardType = TextInputType.text,
     int maxLines = 1,
     bool required = false,
+    String? Function(String?)? validator,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
@@ -237,18 +390,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           labelText: required ? '$label *' : label,
           hintText: hint,
           prefixIcon: icon != null ? Icon(icon) : null,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
         ),
-        validator: required
-            ? (value) {
-          if (value == null || value.trim().isEmpty) {
-            return 'Please enter your $label';
-          }
-          return null;
-        }
-            : null,
+        validator:
+            validator ??
+            (required
+                ? (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'Please enter your $label';
+                    }
+                    return null;
+                  }
+                : null),
       ),
     );
   }
@@ -258,57 +411,180 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     required String? value,
     required List<String> items,
     required ValueChanged<String?> onChanged,
+    IconData? icon,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: DropdownButtonFormField<String>(
         initialValue: value,
+        isExpanded: true,
         decoration: InputDecoration(
           labelText: label,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
+          prefixIcon: icon != null ? Icon(icon) : null,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
         ),
         items: items.map((item) {
-          return DropdownMenuItem(
-            value: item,
-            child: Text(item),
-          );
+          return DropdownMenuItem(value: item, child: Text(item));
         }).toList(),
         onChanged: onChanged,
       ),
     );
   }
 
-  // ==========================================
-  // SECTION HEADER
-  // ==========================================
-
-  Widget _sectionHeader(
-      String title,
-      String subtitle,
-      IconData icon,
-      ) {
+  Widget _chipSelector({
+    required String label,
+    required List<String> suggestions,
+    required Set<String> selected,
+    required TextEditingController customController,
+    required String customHint,
+  }) {
+    final allOptions = <String>{...suggestions, ...selected}.toList();
     return Padding(
-      padding: const EdgeInsets.only(
-        top: 28,
-        bottom: 18,
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: allOptions.map((item) {
+              final isSelected = selected.contains(item);
+              return FilterChip(
+                label: Text(item),
+                selected: isSelected,
+                onSelected: (value) {
+                  setState(() {
+                    if (value) {
+                      selected.add(item);
+                      _skillLevels.putIfAbsent(item, () => 'Beginner');
+                    } else {
+                      selected.remove(item);
+                    }
+                  });
+                },
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: customController,
+                  decoration: InputDecoration(
+                    hintText: customHint,
+                    isDense: true,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  onSubmitted: (_) =>
+                      _addCustomChip(selected, customController),
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                onPressed: () => _addCustomChip(selected, customController),
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('Add'),
+              ),
+            ],
+          ),
+        ],
       ),
+    );
+  }
+
+  Widget _skillLevelsEditor() {
+    final selectedSkills = {..._languages, ..._frameworks, ..._tools}.toList();
+    if (selectedSkills.isEmpty) return const SizedBox.shrink();
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 18),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Current Skill Levels',
+              style: Theme.of(context).textTheme.titleSmall
+                  ?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Help SkillPath AI tailor roadmap difficulty accurately.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            ...selectedSkills.map((skill) {
+              final level = _skillLevels[skill] ?? 'Beginner';
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        skill,
+                        style: const TextStyle(fontWeight: FontWeight.w500),
+                      ),
+                    ),
+                    SegmentedButton<String>(
+                      showSelectedIcon: false,
+                      style: const ButtonStyle(
+                        visualDensity: VisualDensity.compact,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      segments: const [
+                        ButtonSegment(
+                          value: 'Beginner',
+                          label: Text('Beg', style: TextStyle(fontSize: 11)),
+                        ),
+                        ButtonSegment(
+                          value: 'Intermediate',
+                          label: Text('Int', style: TextStyle(fontSize: 11)),
+                        ),
+                        ButtonSegment(
+                          value: 'Advanced',
+                          label: Text('Adv', style: TextStyle(fontSize: 11)),
+                        ),
+                      ],
+                      selected: {level},
+                      onSelectionChanged: (values) {
+                        setState(() {
+                          _skillLevels[skill] = values.first;
+                        });
+                      },
+                    ),
+                  ],
+                ),
+              );
+            }),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _sectionHeader(String title, String subtitle, IconData icon) {
+    final color = Theme.of(context).colorScheme.primary;
+    return Padding(
+      padding: const EdgeInsets.only(top: 28, bottom: 16),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(11),
             decoration: BoxDecoration(
-              color: Theme.of(context)
-                  .colorScheme
-                  .primary
-                  .withValues(alpha: 0.12),
+              color: color.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(
-              icon,
-              color: Theme.of(context).colorScheme.primary,
-            ),
+            child: Icon(icon, color: color),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -317,15 +593,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               children: [
                 Text(
                   title,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.bold),
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  subtitle,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
+                const SizedBox(height: 2),
+                Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
               ],
             ),
           ),
@@ -334,370 +606,390 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 
-  // ==========================================
-  // BUILD SCREEN
-  // ==========================================
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Student Profile'),
-        centerTitle: false,
+        title: Text(
+          widget.isEditing ? 'Edit Student Profile' : 'Student Onboarding',
+        ),
         actions: [
           IconButton(
             onPressed: widget.onThemeToggle,
-            icon: const Icon(Icons.dark_mode_outlined),
+            icon: Icon(
+              theme.brightness == Brightness.dark
+                  ? Icons.light_mode_outlined
+                  : Icons.dark_mode_outlined,
+            ),
             tooltip: 'Toggle theme',
           ),
         ],
       ),
-
       body: SafeArea(
-        child: Form(
-          key: _formKey,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 22,
-              vertical: 16,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-
-                // INTRODUCTION
-
-                Text(
-                  'Let’s personalize your learning journey.',
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isWide = constraints.maxWidth >= 680;
+            return Form(
+              key: _formKey,
+              child: SingleChildScrollView(
+                padding: EdgeInsets.symmetric(
+                  horizontal: isWide ? 32 : 20,
+                  vertical: 16,
                 ),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 920),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.isEditing
+                              ? 'Update your profile details'
+                              : 'Let’s personalize your learning journey.',
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'SkillPath AI uses this profile locally to personalize '
+                          'roadmaps, tasks, study schedules, and career advice.',
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          '* Full Name is required. All other fields are optional '
+                          'and editable later.',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.primary,
+                          ),
+                        ),
 
-                const SizedBox(height: 10),
+                        // PERSONAL INFORMATION
+                        _sectionHeader(
+                          'Personal Information',
+                          'Basic details about you',
+                          Icons.person_outline,
+                        ),
+                        _textField(
+                          label: 'Full Name',
+                          controller: _nameController,
+                          hint: 'Enter your full name',
+                          icon: Icons.person,
+                          required: true,
+                        ),
+                        _responsivePair(
+                          _textField(
+                            label: 'Age',
+                            controller: _ageController,
+                            hint: 'e.g. 20',
+                            icon: Icons.cake_outlined,
+                            keyboardType: TextInputType.number,
+                            validator: (value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return null;
+                              }
+                              final n = int.tryParse(value.trim());
+                              if (n == null || n < 10 || n > 100) {
+                                return 'Enter a valid age (10–100)';
+                              }
+                              return null;
+                            },
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 16),
+                            child: InkWell(
+                              onTap: _selectDateOfBirth,
+                              borderRadius: BorderRadius.circular(14),
+                              child: InputDecorator(
+                                decoration: InputDecoration(
+                                  labelText: 'Date of Birth',
+                                  prefixIcon: const Icon(Icons.calendar_month),
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                ),
+                                child: Text(
+                                  _dateOfBirth == null
+                                      ? 'Select date of birth'
+                                      : DateFormat('dd MMM yyyy')
+                                            .format(_dateOfBirth!),
+                                  style: TextStyle(
+                                    color: _dateOfBirth == null
+                                        ? theme.hintColor
+                                        : theme.colorScheme.onSurface,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          isWide,
+                        ),
+                        _textField(
+                          label: 'Location',
+                          controller: _locationController,
+                          hint: 'City, State, Country',
+                          icon: Icons.location_on_outlined,
+                        ),
 
-                Text(
-                  'Tell us a little about yourself. SkillPath AI '
-                      'will use this information to understand your '
-                      'background and create a personalized learning path.',
-                  style: theme.textTheme.bodyMedium,
-                ),
+                        // EDUCATION
+                        _sectionHeader(
+                          'Education',
+                          'Your academic background',
+                          Icons.school_outlined,
+                        ),
+                        _textField(
+                          label: 'College / University',
+                          controller: _collegeController,
+                          hint: 'Your college or university name',
+                          icon: Icons.account_balance,
+                        ),
+                        _responsivePair(
+                          _textField(
+                            label: 'Degree',
+                            controller: _degreeController,
+                            hint: 'e.g. B.Tech, BCA, MCA',
+                            icon: Icons.workspace_premium_outlined,
+                          ),
+                          _textField(
+                            label: 'Branch / Specialization',
+                            controller: _branchController,
+                            hint: 'e.g. Computer Science',
+                            icon: Icons.category_outlined,
+                          ),
+                          isWide,
+                        ),
+                        _responsivePair(
+                          _textField(
+                            label: 'Current Semester',
+                            controller: _semesterController,
+                            hint: 'e.g. 4th Semester',
+                            icon: Icons.menu_book_outlined,
+                          ),
+                          _textField(
+                            label: 'Graduation Year',
+                            controller: _graduationYearController,
+                            hint: 'e.g. 2027',
+                            icon: Icons.event_available_outlined,
+                            keyboardType: TextInputType.number,
+                            validator: (value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return null;
+                              }
+                              final y = int.tryParse(value.trim());
+                              if (y == null || y < 2000 || y > 2045) {
+                                return 'Enter a valid year (2000–2045)';
+                              }
+                              return null;
+                            },
+                          ),
+                          isWide,
+                        ),
 
-                const SizedBox(height: 12),
+                        // CAREER
+                        _sectionHeader(
+                          'Career Goals',
+                          'Where do you want to go?',
+                          Icons.rocket_launch_outlined,
+                        ),
+                        _textField(
+                          label: 'Career Goal',
+                          controller: _careerGoalController,
+                          hint: 'e.g. Become an Android & AI Engineer',
+                          icon: Icons.flag_outlined,
+                          maxLines: 2,
+                        ),
+                        _responsivePair(
+                          _textField(
+                            label: 'Preferred Job Role',
+                            controller: _jobRoleController,
+                            hint: 'e.g. Flutter Developer',
+                            icon: Icons.work_outline,
+                          ),
+                          _textField(
+                            label: 'Preferred Technology / Domain',
+                            controller: _domainController,
+                            hint: 'e.g. Mobile Development, AI/ML',
+                            icon: Icons.hub_outlined,
+                          ),
+                          isWide,
+                        ),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          children: _suggestedDomains.map((domain) {
+                            return ActionChip(
+                              label: Text(
+                                domain,
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                              onPressed: () {
+                                setState(() => _domainController.text = domain);
+                              },
+                            );
+                          }).toList(),
+                        ),
+                        const SizedBox(height: 16),
+                        _textField(
+                          label: 'Target Companies (comma-separated)',
+                          controller: _companiesController,
+                          hint: 'Google, Microsoft, Amazon, Startups',
+                          icon: Icons.business_outlined,
+                        ),
 
-                Text(
-                  '* Name is required. All other fields are optional.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.primary,
-                  ),
-                ),
+                        // TECHNICAL SKILLS
+                        _sectionHeader(
+                          'Technical Skills',
+                          'Select skills you already know and set levels',
+                          Icons.code,
+                        ),
+                        _chipSelector(
+                          label: 'Programming Languages',
+                          suggestions: _suggestedLanguages,
+                          selected: _languages,
+                          customController: _customLangController,
+                          customHint: 'Add another language (e.g. Rust, Ruby)',
+                        ),
+                        _chipSelector(
+                          label: 'Frameworks & Libraries',
+                          suggestions: _suggestedFrameworks,
+                          selected: _frameworks,
+                          customController: _customFrameworkController,
+                          customHint: 'Add another framework (e.g. Next.js)',
+                        ),
+                        _chipSelector(
+                          label: 'Tools & Technologies',
+                          suggestions: _suggestedTools,
+                          selected: _tools,
+                          customController: _customToolController,
+                          customHint: 'Add another tool (e.g. Firebase, AWS)',
+                        ),
+                        _skillLevelsEditor(),
 
-                // PERSONAL INFORMATION
+                        // LEARNING PREFERENCES
+                        _sectionHeader(
+                          'Learning Preferences',
+                          'How do you prefer to study?',
+                          Icons.psychology_outlined,
+                        ),
+                        _responsivePair(
+                          _textField(
+                            label: 'Daily Available Study Hours',
+                            controller: _dailyHoursController,
+                            hint: 'e.g. 2.5',
+                            icon: Icons.schedule,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            validator: (value) {
+                              if (value == null || value.trim().isEmpty) {
+                                return null;
+                              }
+                              final h = double.tryParse(value.trim());
+                              if (h == null || h <= 0 || h > 18) {
+                                return 'Enter hours between 0.5 and 18';
+                              }
+                              return null;
+                            },
+                          ),
+                          _dropdownField(
+                            label: 'Preferred Learning Style',
+                            value: _learningPreference,
+                            items: _learningStyles,
+                            icon: Icons.auto_stories_outlined,
+                            onChanged: (value) =>
+                                setState(() => _learningPreference = value),
+                          ),
+                          isWide,
+                        ),
+                        _responsivePair(
+                          _dropdownField(
+                            label: 'Preferred Language',
+                            value: _preferredLanguage,
+                            items: _languagesList,
+                            icon: Icons.translate,
+                            onChanged: (value) =>
+                                setState(() => _preferredLanguage = value),
+                          ),
+                          _dropdownField(
+                            label: 'AI Response Style',
+                            value: _aiResponseStyle,
+                            items: _aiStyles,
+                            icon: Icons.auto_awesome,
+                            onChanged: (value) =>
+                                setState(() => _aiResponseStyle = value),
+                          ),
+                          isWide,
+                        ),
 
-                _sectionHeader(
-                  'Personal Information',
-                  'Basic details about you',
-                  Icons.person_outline,
-                ),
+                        // GOALS
+                        _sectionHeader(
+                          'Personal Goals',
+                          'Separate multiple goals with commas',
+                          Icons.track_changes_outlined,
+                        ),
+                        _textField(
+                          label: 'Short-Term Goals (next 3 months)',
+                          controller: _shortTermGoalsController,
+                          hint: 'Learn Kotlin, Build 2 projects, Solve 50 DSA',
+                          icon: Icons.flag,
+                          maxLines: 2,
+                        ),
+                        _textField(
+                          label: 'Long-Term Goals (1–2 years)',
+                          controller: _longTermGoalsController,
+                          hint: 'Land a software internship, Contribute to OSS',
+                          icon: Icons.emoji_events_outlined,
+                          maxLines: 2,
+                        ),
 
-                _textField(
-                  label: 'Full Name',
-                  controller: _nameController,
-                  hint: 'Enter your name',
-                  icon: Icons.person,
-                  required: true,
-                ),
+                        const SizedBox(height: 24),
 
-                _textField(
-                  label: 'Age',
-                  controller: _ageController,
-                  hint: 'Your age',
-                  icon: Icons.cake_outlined,
-                  keyboardType: TextInputType.number,
-                ),
-
-                InkWell(
-                  onTap: _selectDateOfBirth,
-                  borderRadius: BorderRadius.circular(14),
-                  child: InputDecorator(
-                    decoration: InputDecoration(
-                      labelText: 'Date of Birth',
-                      prefixIcon: const Icon(Icons.calendar_month),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 54,
+                          child: FilledButton.icon(
+                            onPressed: _isSaving ? null : _saveProfile,
+                            icon: _isSaving
+                                ? const SizedBox(
+                                    height: 20,
+                                    width: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : Icon(
+                                    widget.isEditing
+                                        ? Icons.save_outlined
+                                        : Icons.arrow_forward,
+                                  ),
+                            label: Text(
+                              _isSaving
+                                  ? 'Saving Profile...'
+                                  : widget.isEditing
+                                  ? 'Save Changes'
+                                  : 'Save & Continue',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Center(
+                          child: Text(
+                            'Your information stays locally on your device.',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ),
+                        const SizedBox(height: 30),
+                      ],
                     ),
-                    child: Text(
-                      _dateOfBirth == null
-                          ? 'Select date of birth'
-                          : '${_dateOfBirth!.day}/'
-                          '${_dateOfBirth!.month}/'
-                          '${_dateOfBirth!.year}',
-                      style: TextStyle(
-                        color: _dateOfBirth == null
-                            ? theme.hintColor
-                            : theme.colorScheme.onSurface,
-                      ),
-                    ),
                   ),
                 ),
-
-                const SizedBox(height: 16),
-
-                _textField(
-                  label: 'Location',
-                  controller: _locationController,
-                  hint: 'City, State, Country',
-                  icon: Icons.location_on_outlined,
-                ),
-
-                // EDUCATION
-
-                _sectionHeader(
-                  'Education',
-                  'Your academic background',
-                  Icons.school_outlined,
-                ),
-
-                _textField(
-                  label: 'College / University',
-                  controller: _collegeController,
-                  hint: 'Your college name',
-                  icon: Icons.account_balance,
-                ),
-
-                _textField(
-                  label: 'Degree',
-                  controller: _degreeController,
-                  hint: 'e.g. B.Tech, BCA, MCA',
-                  icon: Icons.workspace_premium_outlined,
-                ),
-
-                _textField(
-                  label: 'Branch / Specialization',
-                  controller: _branchController,
-                  hint: 'e.g. Computer Science',
-                  icon: Icons.category_outlined,
-                ),
-
-                _textField(
-                  label: 'Current Semester',
-                  controller: _semesterController,
-                  hint: 'e.g. 4th Semester',
-                  icon: Icons.menu_book_outlined,
-                ),
-
-                _textField(
-                  label: 'Expected Graduation Year',
-                  controller: _graduationYearController,
-                  hint: 'e.g. 2028',
-                  icon: Icons.event_available_outlined,
-                  keyboardType: TextInputType.number,
-                ),
-
-                // CAREER
-
-                _sectionHeader(
-                  'Career Goals',
-                  'Where do you want to go?',
-                  Icons.rocket_launch_outlined,
-                ),
-
-                _textField(
-                  label: 'Career Goal',
-                  controller: _careerGoalController,
-                  hint: 'e.g. Become a software engineer',
-                  icon: Icons.flag_outlined,
-                  maxLines: 2,
-                ),
-
-                _textField(
-                  label: 'Preferred Job Role',
-                  controller: _jobRoleController,
-                  hint: 'e.g. Android Developer, AI Engineer',
-                  icon: Icons.work_outline,
-                ),
-
-                _textField(
-                  label: 'Target Companies',
-                  controller: _companiesController,
-                  hint: 'Google, Microsoft, Amazon',
-                  icon: Icons.business_outlined,
-                  maxLines: 2,
-                ),
-
-                // TECHNICAL SKILLS
-
-                _sectionHeader(
-                  'Technical Skills',
-                  'What technologies do you know?',
-                  Icons.code,
-                ),
-
-                _textField(
-                  label: 'Programming Languages',
-                  controller: _languagesController,
-                  hint: 'Python, C++, Dart, Kotlin',
-                  icon: Icons.terminal,
-                  maxLines: 2,
-                ),
-
-                _textField(
-                  label: 'Frameworks',
-                  controller: _frameworksController,
-                  hint: 'Flutter, React, Django',
-                  icon: Icons.widgets_outlined,
-                  maxLines: 2,
-                ),
-
-                _textField(
-                  label: 'Tools & Technologies',
-                  controller: _toolsController,
-                  hint: 'Git, Docker, VS Code, Android Studio',
-                  icon: Icons.build_outlined,
-                  maxLines: 2,
-                ),
-
-                // LEARNING
-
-                _sectionHeader(
-                  'Learning Preferences',
-                  'How do you prefer to learn?',
-                  Icons.psychology_outlined,
-                ),
-
-                _textField(
-                  label: 'Daily Available Hours',
-                  controller: _dailyHoursController,
-                  hint: 'e.g. 2.5',
-                  icon: Icons.schedule,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                ),
-
-                _dropdownField(
-                  label: 'Learning Preference',
-                  value: _learningPreference,
-                  items: const [
-                    'Video Tutorials',
-                    'Reading Documentation',
-                    'Practical Projects',
-                    'Interactive Exercises',
-                    'Mixed Learning',
-                  ],
-                  onChanged: (value) {
-                    setState(() {
-                      _learningPreference = value;
-                    });
-                  },
-                ),
-
-                // GOALS
-
-                _sectionHeader(
-                  'Personal Goals',
-                  'What do you want to achieve?',
-                  Icons.track_changes_outlined,
-                ),
-
-                _textField(
-                  label: 'Short-Term Goals',
-                  controller: _shortTermGoalsController,
-                  hint: 'e.g. Learn Kotlin, Build 2 projects',
-                  icon: Icons.flag,
-                  maxLines: 3,
-                ),
-
-                _textField(
-                  label: 'Long-Term Goals',
-                  controller: _longTermGoalsController,
-                  hint: 'e.g. Get a software development job',
-                  icon: Icons.emoji_events_outlined,
-                  maxLines: 3,
-                ),
-
-                // AI PREFERENCES
-
-                _sectionHeader(
-                  'AI Preferences',
-                  'Customize your AI learning assistant',
-                  Icons.auto_awesome,
-                ),
-
-                _dropdownField(
-                  label: 'Preferred Language',
-                  value: _preferredLanguage,
-                  items: const [
-                    'English',
-                    'Hindi',
-                    'Punjabi',
-                  ],
-                  onChanged: (value) {
-                    setState(() {
-                      _preferredLanguage = value;
-                    });
-                  },
-                ),
-
-                _dropdownField(
-                  label: 'AI Response Style',
-                  value: _aiResponseStyle,
-                  items: const [
-                    'Simple and Beginner Friendly',
-                    'Detailed and Technical',
-                    'Short and Direct',
-                    'Step-by-Step Explanations',
-                  ],
-                  onChanged: (value) {
-                    setState(() {
-                      _aiResponseStyle = value;
-                    });
-                  },
-                ),
-
-                const SizedBox(height: 30),
-
-                // SAVE BUTTON
-
-                SizedBox(
-                  width: double.infinity,
-                  height: 56,
-                  child: FilledButton.icon(
-                    onPressed: _isSaving ? null : _saveProfile,
-                    icon: _isSaving
-                        ? const SizedBox(
-                      height: 20,
-                      width: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                        : const Icon(Icons.arrow_forward),
-                    label: Text(
-                      _isSaving
-                          ? 'Saving Profile...'
-                          : 'Save & Continue',
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 16),
-
-                Center(
-                  child: Text(
-                    'Your information stays locally on your device.',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ),
-
-                const SizedBox(height: 30),
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         ),
       ),
     );

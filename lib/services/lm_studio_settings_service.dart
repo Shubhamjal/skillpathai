@@ -1,171 +1,63 @@
-import 'dart:convert';
-import 'package:http/http.dart' as http;
-
 import '../core/ai/ai_config.dart';
+import '../core/ai/ai_connection_manager.dart';
+import '../core/ai/ai_service.dart';
 
 class LMStudioTestResult {
   final bool success;
   final String message;
   final int? responseTimeMs;
+  final List<String> availableModels;
+  final AIConnectionStatus status;
 
   const LMStudioTestResult({
     required this.success,
     required this.message,
     this.responseTimeMs,
+    this.availableModels = const [],
+    this.status = AIConnectionStatus.disconnected,
   });
+
+  factory LMStudioTestResult.fromCheck(AIConnectionCheckResult check) {
+    return LMStudioTestResult(
+      success: check.success,
+      message: check.message,
+      responseTimeMs: check.responseTimeMs,
+      availableModels: check.availableModels,
+      status: check.status,
+    );
+  }
 }
 
 class LMStudioSettingsService {
-  final http.Client _client;
+  final AIService _aiService;
 
-  LMStudioSettingsService({http.Client? client})
-      : _client = client ?? http.Client();
+  LMStudioSettingsService(this._aiService);
 
-  String get baseUrl => AIConfig.baseUrl;
-  String get model => AIConfig.model;
+  AIConfig get config => _aiService.config;
+  String get baseUrl => _aiService.config.normalizedBaseUrl;
+  String get model => _aiService.config.model;
+  AIConnectionManager get connectionManager => _aiService.connectionManager;
+
+  Future<void> saveConfig(AIConfig newConfig) async {
+    await _aiService.updateConfig(newConfig, persist: true);
+  }
+
+  Future<void> resetConfig() async {
+    await _aiService.resetConfig();
+  }
 
   Future<LMStudioTestResult> checkServer() async {
-    final stopwatch = Stopwatch()..start();
-
-    try {
-      final response = await _client
-          .get(Uri.parse('$baseUrl/models'))
-          .timeout(const Duration(seconds: 15));
-
-      stopwatch.stop();
-
-      if (response.statusCode == 200) {
-        return LMStudioTestResult(
-          success: true,
-          message: 'LM Studio server is reachable.',
-          responseTimeMs: stopwatch.elapsedMilliseconds,
-        );
-      }
-
-      return LMStudioTestResult(
-        success: false,
-        message: 'Server returned HTTP ${response.statusCode}.',
-        responseTimeMs: stopwatch.elapsedMilliseconds,
-      );
-    } catch (e) {
-      stopwatch.stop();
-
-      return LMStudioTestResult(
-        success: false,
-        message: 'Connection failed: $e',
-      );
-    }
+    final result = await _aiService.connectionManager.checkServer();
+    return LMStudioTestResult.fromCheck(result);
   }
 
   Future<LMStudioTestResult> checkModel() async {
-    final stopwatch = Stopwatch()..start();
-
-    try {
-      final response = await _client
-          .get(Uri.parse('$baseUrl/models'))
-          .timeout(const Duration(seconds: 15));
-
-      stopwatch.stop();
-
-      if (response.statusCode != 200) {
-        return LMStudioTestResult(
-          success: false,
-          message: 'Unable to retrieve available models.',
-        );
-      }
-
-      final decoded = jsonDecode(response.body);
-
-      final models = decoded['data'] as List<dynamic>? ?? [];
-
-      final available = models.any((item) {
-        final id = item['id']?.toString();
-        return id == model;
-      });
-
-      return LMStudioTestResult(
-        success: available,
-        message: available
-            ? 'Configured model is available: $model'
-            : 'Configured model was not found. Load it in LM Studio.',
-        responseTimeMs: stopwatch.elapsedMilliseconds,
-      );
-    } catch (e) {
-      return LMStudioTestResult(
-        success: false,
-        message: 'Model check failed: $e',
-      );
-    }
+    final result = await _aiService.connectionManager.checkModel();
+    return LMStudioTestResult.fromCheck(result);
   }
 
   Future<LMStudioTestResult> testGeneration() async {
-    final stopwatch = Stopwatch()..start();
-
-    try {
-      final response = await _client
-          .post(
-        Uri.parse(AIConfig.chatEndpoint),
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: jsonEncode({
-          'model': model,
-          'messages': [
-            {
-              'role': 'system',
-              'content': 'You are a helpful AI assistant.',
-            },
-            {
-              'role': 'user',
-              'content': 'Reply with exactly: SkillPathAI AI test successful.',
-            },
-          ],
-          'temperature': 0,
-          'max_tokens': 50,
-          'stream': false,
-        }),
-      )
-          .timeout(const Duration(seconds: 180));
-
-      stopwatch.stop();
-
-      if (response.statusCode != 200) {
-        return LMStudioTestResult(
-          success: false,
-          message: 'Generation failed: HTTP ${response.statusCode}.',
-          responseTimeMs: stopwatch.elapsedMilliseconds,
-        );
-      }
-
-      final decoded = jsonDecode(response.body);
-      final content =
-      decoded['choices']?[0]?['message']?['content']?.toString();
-
-      if (content == null || content.trim().isEmpty) {
-        return LMStudioTestResult(
-          success: false,
-          message: 'Model returned an empty response.',
-          responseTimeMs: stopwatch.elapsedMilliseconds,
-        );
-      }
-
-      return LMStudioTestResult(
-        success: true,
-        message: content.trim(),
-        responseTimeMs: stopwatch.elapsedMilliseconds,
-      );
-    } catch (e) {
-      stopwatch.stop();
-
-      return LMStudioTestResult(
-        success: false,
-        message: 'AI generation test failed: $e',
-        responseTimeMs: stopwatch.elapsedMilliseconds,
-      );
-    }
-  }
-
-  void dispose() {
-    _client.close();
+    final result = await _aiService.connectionManager.testGeneration();
+    return LMStudioTestResult.fromCheck(result);
   }
 }

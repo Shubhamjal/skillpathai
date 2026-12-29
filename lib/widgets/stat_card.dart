@@ -18,7 +18,6 @@ class StatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-
     final theme = Theme.of(context);
 
     return Card(
@@ -27,7 +26,6 @@ class StatCard extends StatelessWidget {
 
         child: Row(
           children: [
-
             Container(
               padding: const EdgeInsets.all(12),
 
@@ -36,11 +34,7 @@ class StatCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
               ),
 
-              child: Icon(
-                icon,
-                color: color,
-                size: 24,
-              ),
+              child: Icon(icon, color: color, size: 24),
             ),
 
             const SizedBox(width: 14),
@@ -51,7 +45,6 @@ class StatCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
 
                 children: [
-
                   Text(
                     value,
                     style: theme.textTheme.titleLarge?.copyWith(

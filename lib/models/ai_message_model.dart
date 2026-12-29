@@ -1,14 +1,6 @@
-enum AIMessageRole {
-  user,
-  assistant,
-  system,
-}
+enum AIMessageRole { user, assistant, system }
 
-enum AIMessageStatus {
-  sending,
-  sent,
-  failed,
-}
+enum AIMessageStatus { sending, sent, failed }
 
 class AIMessageModel {
   final String id;
@@ -57,21 +49,19 @@ class AIMessageModel {
     };
   }
 
-  factory AIMessageModel.fromJson(
-      Map<String, dynamic> json,
-      ) {
+  factory AIMessageModel.fromJson(Map<String, dynamic> json) {
     return AIMessageModel(
-      id: json['id'] as String,
-      content: json['content'] as String,
+      id: json['id']?.toString() ?? '',
+      content: json['content']?.toString() ?? '',
       role: AIMessageRole.values.firstWhere(
-            (value) => value.name == json['role'],
+        (value) => value.name == json['role'],
         orElse: () => AIMessageRole.user,
       ),
-      timestamp: DateTime.parse(
-        json['timestamp'] as String,
-      ),
+      timestamp:
+          DateTime.tryParse(json['timestamp']?.toString() ?? '') ??
+          DateTime.now(),
       status: AIMessageStatus.values.firstWhere(
-            (value) => value.name == json['status'],
+        (value) => value.name == json['status'],
         orElse: () => AIMessageStatus.sent,
       ),
     );
