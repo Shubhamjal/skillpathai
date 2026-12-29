@@ -54,14 +54,63 @@ Instructions:
     this.maxTokens = defaultMaxTokens,
   });
 
-  /// Removes trailing slashes and ensures the URL is clean.
+  /// Normalizes any common LM Studio URL variation to the OpenAI-compatible
+  /// `.../v1` base URL.
+  ///
+  /// Examples:
+  /// - `http://192.168.1.10:1234` -> `http://192.168.1.10:1234/v1`
+  /// - `http://192.168.1.10:1234/v1/` -> `http://192.168.1.10:1234/v1`
+  /// - `http://192.168.1.10:1234/v1/chat/completions` -> `http://192.168.1.10:1234/v1`
+  /// - `http://192.168.1.10:1234/api/v1/chat` -> `http://192.168.1.10:1234/v1`
   String get normalizedBaseUrl {
-    var url = baseUrl.trim();
+    var url = baseUrl.trim().replaceAll(' ', '');
+    if (url.isEmpty) return url;
+
     while (url.endsWith('/')) {
       url = url.substring(0, url.length - 1);
     }
+
+    // Strip pasted full endpoint suffixes so users can paste any LM Studio URL.
+    const suffixes = [
+      '/v1/chat/completions',
+      '/v1/completions',
+      '/v1/responses',
+      '/v1/models',
+      '/chat/completions',
+      '/api/v1/chat',
+      '/api/v1/models',
+      '/api/v1',
+    ];
+    final lower = url.toLowerCase();
+    for (final suffix in suffixes) {
+      if (lower.endsWith(suffix)) {
+        url = url.substring(0, url.length - suffix.length);
+        break;
+      }
+    }
+
+    while (url.endsWith('/')) {
+      url = url.substring(0, url.length - 1);
+    }
+
+    // Ensure the OpenAI-compatible /v1 path is present.
+    if (!url.toLowerCase().endsWith('/v1')) {
+      url = '$url/v1';
+    }
+
     return url;
   }
+
+  /// True when the configured host looks like VirtualBox's default Host-Only
+  /// Ethernet Adapter (`192.168.56.1`), which is unreachable from other laptops
+  /// or physical phones over Wi-Fi.
+  bool get isLikelyVirtualBoxAdapter {
+    final uri = Uri.tryParse(normalizedBaseUrl);
+    return uri != null && uri.host == '192.168.56.1';
+  }
+
+  /// True when the raw user input was missing `/v1` or had a pasted endpoint.
+  bool get wasAutoNormalized => baseUrl.trim() != normalizedBaseUrl;
 
   String get chatEndpoint => '$normalizedBaseUrl/chat/completions';
 

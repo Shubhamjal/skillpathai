@@ -31,6 +31,47 @@ class AIClient {
     _config = newConfig;
   }
 
+  String _friendlyNetworkError(Object error) {
+    final raw = error.toString();
+    final lower = raw.toLowerCase();
+    final buffer = StringBuffer(
+      'Cannot reach LM Studio at ${_config.normalizedBaseUrl}.',
+    );
+
+    if (_config.isLikelyVirtualBoxAdapter) {
+      buffer.write(
+        '\n• Note: 192.168.56.1 is usually the VirtualBox Host-Only adapter '
+        'IP, NOT your Wi-Fi IP. Run `ipconfig` on the LM Studio laptop and '
+        'use the Wireless LAN adapter Wi-Fi IPv4 address (e.g. 192.168.1.x).',
+      );
+    }
+
+    if (lower.contains('errno = 121') || lower.contains('semaphore timeout')) {
+      buffer.write(
+        '\n• Connection timed out (Windows errno 121): Either the IP address '
+        'is unreachable from this device, Windows Firewall is blocking port '
+        '1234, or the two devices are not on the same Wi-Fi network.',
+      );
+    } else if (lower.contains('connection refused')) {
+      buffer.write(
+        '\n• Connection refused: Make sure LM Studio Local Server is started '
+        'with "Serve on Local Network" enabled on port 1234.',
+      );
+    } else {
+      buffer.write(
+        '\n• Check that LM Studio is running on the same network and port '
+        '1234 is allowed through Windows Firewall.',
+      );
+    }
+
+    buffer.write(
+      '\n• Open the Connection Help Guide below for step-by-step '
+      'fixes for Same Laptop, Two Laptops, and Android Phone.',
+    );
+
+    return buffer.toString();
+  }
+
   Future<String> sendMessage({
     required List<Map<String, String>> messages,
     double? temperature,
@@ -99,8 +140,9 @@ class AIClient {
 
       if (response.statusCode == 404) {
         throw AIClientException(
-          'Model "${_config.model}" or endpoint not found (HTTP 404). '
-          'Verify the server URL and load the model in LM Studio.',
+          'Model "${_config.model}" or endpoint not found (HTTP 404) at '
+          '${_config.chatEndpoint}. Verify the URL ends with /v1 and the model '
+          'is loaded in LM Studio.',
           statusCode: 404,
         );
       }
@@ -152,18 +194,13 @@ class AIClient {
         'AI request timed out. Check whether the model is loaded and responsive.',
       );
     } on SocketException catch (e) {
-      throw AIClientException(
-        'Cannot reach LM Studio at ${_config.normalizedBaseUrl}. '
-        'Verify the server is running and reachable on your network. ($e)',
-      );
+      throw AIClientException(_friendlyNetworkError(e));
     } on FormatException {
       throw const AIClientException(
         'Invalid JSON response received from LM Studio.',
       );
     } on http.ClientException catch (error) {
-      throw AIClientException(
-        'Could not connect to LM Studio: ${error.message}',
-      );
+      throw AIClientException(_friendlyNetworkError(error));
     }
   }
 
@@ -198,7 +235,8 @@ class AIClient {
 
       if (response.statusCode != 200) {
         throw AIClientException(
-          'Unable to retrieve available models (HTTP ${response.statusCode}).',
+          'Unable to retrieve available models (HTTP ${response.statusCode}) '
+          'from ${_config.modelsEndpoint}. Make sure the URL ends with /v1.',
           statusCode: response.statusCode,
         );
       }
@@ -214,19 +252,15 @@ class AIClient {
     } on AIClientException {
       rethrow;
     } on TimeoutException {
-      throw const AIClientException(
-        'Connection timed out while checking available models.',
-      );
+      throw AIClientException(_friendlyNetworkError('Connection timed out'));
     } on SocketException catch (e) {
-      throw AIClientException(
-        'Cannot reach LM Studio server at ${_config.normalizedBaseUrl}. ($e)',
-      );
+      throw AIClientException(_friendlyNetworkError(e));
     } on FormatException {
       throw const AIClientException(
         'Invalid models response received from LM Studio.',
       );
     } on http.ClientException catch (e) {
-      throw AIClientException('Network error: ${e.message}');
+      throw AIClientException(_friendlyNetworkError(e));
     }
   }
 

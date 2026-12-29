@@ -25,6 +25,29 @@ void main() {
       final roundTrip = AIConfig.fromJson(config.toJson());
       expect(roundTrip.baseUrl, config.normalizedBaseUrl);
       expect(roundTrip.model, config.model);
+      expect(config.isLikelyVirtualBoxAdapter, isTrue);
+    });
+
+    test('auto-appends /v1 and strips pasted endpoint suffixes', () {
+      expect(
+        const AIConfig(baseUrl: 'http://192.168.1.15:1234').normalizedBaseUrl,
+        'http://192.168.1.15:1234/v1',
+      );
+      expect(
+        const AIConfig(baseUrl: 'http://192.168.1.15:1234/v1/chat/completions')
+            .normalizedBaseUrl,
+        'http://192.168.1.15:1234/v1',
+      );
+      expect(
+        const AIConfig(baseUrl: 'http://192.168.1.15:1234/api/v1/chat')
+            .normalizedBaseUrl,
+        'http://192.168.1.15:1234/v1',
+      );
+      expect(
+        const AIConfig(baseUrl: 'http://192.168.1.15:1234/v1')
+            .isLikelyVirtualBoxAdapter,
+        isFalse,
+      );
     });
   });
 
